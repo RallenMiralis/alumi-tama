@@ -289,7 +289,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
       <div class="shead"><b>完成棚</b><span id="shCount"></span></div>
       <div class="sgrid" id="sgrid"></div>
       <div class="spager" id="spager"><button id="spPrev" type="button" aria-label="前のページ"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="spNum"></span><button id="spNext" type="button" aria-label="次のページ"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-      <p class="sempty" id="sempty">まだ何も飾られていない。最初の一個を仕上げると、ここに並ぶ。</p>
     </div>
     <div id="card" hidden>
       <div class="cbox" role="dialog" aria-labelledby="cTitle">
@@ -885,7 +884,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     for (let n = 0; n < PER - shown; n++) { const e = document.createElement("div"); e.className = "sslot" + (n >= left ? " none" : ""); g.appendChild(e); }
     $("spager").hidden = pages < 2; $("spNum").textContent = (shPage + 1) + " / " + pages;
     $("spPrev").disabled = shPage === 0; $("spNext").disabled = shPage >= pages - 1;
-    $("sempty").hidden = shelf.length > 0; $("shCount").textContent = list.length + " / " + SCENES.length;
+    $("shCount").textContent = list.length + " / " + SCENES.length;
     fitShelf();
   }
   $("spPrev").onclick = () => { shPage--; renderShelf(); };
