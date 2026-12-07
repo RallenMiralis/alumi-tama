@@ -1,0 +1,1627 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06080d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="アルミ玉工房">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:#06080d}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#06080d}img{max-width:100%}[hidden]{display:none!important}
+#upd{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;border:1px solid rgba(201,168,106,.6);background:#141a26;color:#ead7a4;border-radius:20px;padding:10px 18px;font:600 13px -apple-system,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.5)}</style>
+</head><body>
+<title>アルミ玉工房</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: 縦1画面。上=計器(重量/真円度/鏡面度)、中央=作業台(キャンバス)、下=道具パネル。作業台の暗い鋼色に、叩く=銅橙・足す=アルミ銀・磨く=氷青の3色だけを使う。 */
+:root {
+  color-scheme: dark;
+  --bench: #13171a;
+  --bench-hi: #1c2227;
+  --panel: #1a2024;
+  --line: #2c353b;
+  --fg: #e7ecef;
+  --muted: #8996a0;
+  --hammer: #e0a35c;
+  --add: #c3ccd3;
+  --polish: #8fd0e6;
+  --done: #86d6a6;
+  --f-ui: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bench);
+  color: var(--fg);
+  font-family: var(--f-ui);
+  font-size: 14px;
+  padding-left: max(8px, env(safe-area-inset-left, 0px));
+  padding-right: max(8px, env(safe-area-inset-right, 0px));
+  padding-block: 8px;
+  overflow: hidden;
+  -webkit-user-select: none; user-select: none;
+}
+#app { height: 100%; display: flex; flex-direction: column; gap: 8px; max-width: 760px; margin: 0 auto; }
+/* 進捗ゲージ: 叩く(前半)と磨く(後半)で0〜100% */
+/* 進捗ゲージ: 太いバーの中に、叩く・磨くのアイコンと数字を入れる(文字のラベルは使わない) */
+header.gauge { flex: 1; min-width: 0; margin: 0 8px; display: flex; flex-direction: row; align-items: center; gap: 0; }
+#stage.shelfing .gauge { visibility: hidden; }
+.gbar { position: relative; flex: 1; height: 30px; border-radius: 15px; overflow: hidden; background: rgba(10,12,14,.66); border: 1px solid rgba(231,236,239,.2); box-shadow: inset 0 2px 5px rgba(0,0,0,.65), 0 1px 0 rgba(255,255,255,.06); }
+.gbar i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, var(--hammer) 0 50%, var(--polish) 50% 100%); background-size: 100% 100%; opacity: .92; border-radius: 0 3px 3px 0; box-shadow: 1px 0 0 rgba(255,255,255,.35); }
+/* 立体感: 上のつや、下の影、ゆっくり瞬くラメ */
+.gbar i::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.5) 0, rgba(255,255,255,.18) 40%, rgba(255,255,255,0) 52%, rgba(0,0,0,.06) 70%, rgba(0,0,0,.28) 100%); }
+.gbar i::after { content: ""; position: absolute; inset: 0; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='30'><circle cx='24.9' cy='21.5' r='0.55' fill='white' fill-opacity='0.76'/><circle cx='18.6' cy='27.0' r='0.28' fill='white' fill-opacity='0.98'/><circle cx='4.5' cy='14.2' r='0.32' fill='white' fill-opacity='0.85'/><circle cx='4.1' cy='8.2' r='0.32' fill='white' fill-opacity='0.85'/><circle cx='7.3' cy='24.9' r='0.45' fill='white' fill-opacity='0.79'/><circle cx='31.9' cy='5.2' r='0.55' fill='white' fill-opacity='0.86'/><circle cx='5.3' cy='27.8' r='0.28' fill='white' fill-opacity='0.80'/><circle cx='8.6' cy='28.0' r='0.32' fill='white' fill-opacity='0.82'/><circle cx='38.5' cy='16.1' r='0.32' fill='white' fill-opacity='0.80'/><circle cx='38.7' cy='6.8' r='0.45' fill='white' fill-opacity='0.82'/><circle cx='14.4' cy='6.0' r='0.32' fill='white' fill-opacity='0.82'/><circle cx='13.3' cy='23.6' r='0.55' fill='white' fill-opacity='0.75'/><circle cx='27.1' cy='10.6' r='0.38' fill='white' fill-opacity='0.84'/><circle cx='12.2' cy='20.3' r='0.32' fill='white' fill-opacity='0.87'/><circle cx='28.2' cy='3.0' r='0.28' fill='white' fill-opacity='0.99'/><circle cx='14.3' cy='12.4' r='0.55' fill='white' fill-opacity='0.95'/><circle cx='14.6' cy='17.1' r='0.28' fill='white' fill-opacity='0.86'/><circle cx='28.3' cy='18.3' r='0.32' fill='white' fill-opacity='0.78'/><circle cx='9.8' cy='23.6' r='0.45' fill='white' fill-opacity='0.84'/><circle cx='14.2' cy='15.7' r='0.45' fill='white' fill-opacity='0.78'/><circle cx='29.9' cy='23.0' r='0.38' fill='white' fill-opacity='0.76'/><circle cx='37.8' cy='4.0' r='0.38' fill='white' fill-opacity='0.88'/><circle cx='14.5' cy='5.5' r='0.38' fill='white' fill-opacity='0.98'/><circle cx='21.8' cy='9.9' r='0.38' fill='white' fill-opacity='0.83'/><circle cx='32.0' cy='18.4' r='0.38' fill='white' fill-opacity='1.00'/><circle cx='6.5' cy='2.8' r='0.55' fill='white' fill-opacity='0.88'/><circle cx='16.2' cy='7.9' r='0.55' fill='white' fill-opacity='0.84'/><circle cx='10.0' cy='19.1' r='0.32' fill='white' fill-opacity='0.76'/><circle cx='36.6' cy='2.4' r='0.45' fill='white' fill-opacity='0.83'/><circle cx='8.3' cy='28.0' r='0.55' fill='white' fill-opacity='0.99'/><circle cx='25.2' cy='22.8' r='0.28' fill='white' fill-opacity='0.79'/><circle cx='14.9' cy='3.1' r='0.45' fill='white' fill-opacity='0.82'/><circle cx='18.1' cy='28.5' r='0.32' fill='white' fill-opacity='0.99'/><circle cx='18.1' cy='14.7' r='0.38' fill='white' fill-opacity='0.87'/><circle cx='11.6' cy='12.4' r='0.32' fill='white' fill-opacity='0.78'/><circle cx='32.9' cy='15.9' r='0.32' fill='white' fill-opacity='0.91'/><circle cx='20.0' cy='10.6' r='0.28' fill='white' fill-opacity='0.87'/><circle cx='20.6' cy='16.3' r='0.55' fill='white' fill-opacity='0.84'/><circle cx='31.4' cy='22.4' r='0.55' fill='white' fill-opacity='0.92'/><circle cx='30.4' cy='11.3' r='0.38' fill='white' fill-opacity='0.96'/><circle cx='10.6' cy='28.0' r='0.38' fill='white' fill-opacity='0.99'/><circle cx='13.6' cy='6.3' r='0.28' fill='white' fill-opacity='0.87'/><circle cx='30.9' cy='10.3' r='0.38' fill='white' fill-opacity='0.87'/><circle cx='32.7' cy='19.0' r='0.38' fill='white' fill-opacity='0.84'/><circle cx='25.8' cy='21.4' r='0.45' fill='white' fill-opacity='0.84'/><circle cx='33.7' cy='25.0' r='0.45' fill='white' fill-opacity='0.99'/></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='27' height='30'><circle cx='21.4' cy='23.7' r='0.45' fill='white' fill-opacity='0.94'/><circle cx='1.0' cy='5.4' r='0.55' fill='white' fill-opacity='0.87'/><circle cx='20.5' cy='11.6' r='0.28' fill='white' fill-opacity='0.82'/><circle cx='21.7' cy='21.2' r='0.45' fill='white' fill-opacity='0.98'/><circle cx='14.6' cy='4.0' r='0.55' fill='white' fill-opacity='0.89'/><circle cx='21.7' cy='8.7' r='0.55' fill='white' fill-opacity='0.92'/><circle cx='22.8' cy='10.6' r='0.28' fill='white' fill-opacity='0.84'/><circle cx='11.1' cy='8.3' r='0.28' fill='white' fill-opacity='0.94'/><circle cx='18.9' cy='23.0' r='0.28' fill='white' fill-opacity='0.99'/><circle cx='15.9' cy='6.9' r='0.38' fill='white' fill-opacity='0.87'/><circle cx='22.5' cy='6.7' r='0.55' fill='white' fill-opacity='0.91'/><circle cx='18.8' cy='23.2' r='0.28' fill='white' fill-opacity='0.91'/><circle cx='6.6' cy='13.1' r='0.38' fill='white' fill-opacity='0.90'/><circle cx='2.4' cy='25.3' r='0.55' fill='white' fill-opacity='0.80'/><circle cx='16.4' cy='8.7' r='0.32' fill='white' fill-opacity='0.84'/><circle cx='6.0' cy='17.6' r='0.55' fill='white' fill-opacity='0.75'/><circle cx='21.0' cy='2.0' r='0.38' fill='white' fill-opacity='0.89'/><circle cx='18.1' cy='18.2' r='0.38' fill='white' fill-opacity='0.84'/><circle cx='10.5' cy='4.9' r='0.45' fill='white' fill-opacity='0.76'/><circle cx='11.4' cy='21.7' r='0.45' fill='white' fill-opacity='0.77'/><circle cx='11.9' cy='23.3' r='0.28' fill='white' fill-opacity='0.97'/><circle cx='18.1' cy='25.5' r='0.45' fill='white' fill-opacity='0.95'/><circle cx='10.3' cy='3.6' r='0.45' fill='white' fill-opacity='0.87'/><circle cx='19.1' cy='12.5' r='0.28' fill='white' fill-opacity='0.80'/><circle cx='18.4' cy='13.7' r='0.32' fill='white' fill-opacity='0.75'/><circle cx='14.5' cy='8.3' r='0.38' fill='white' fill-opacity='0.80'/></svg>"); background-size: 40px 30px, 27px 30px; mix-blend-mode: normal; opacity: .5; filter: drop-shadow(0 0 .5px rgba(255,255,255,.5)); animation: glit 9s linear infinite; animation-play-state: paused; }
+.gbar.live i::after { animation-play-state: running; } /* 進んだ直後だけラメが流れる(常に動かすと電池を使う) */
+@keyframes glit { from { background-position: 0 0, 0 0; } to { background-position: 40px 0, -54px 0; } }
+@media (prefers-reduced-motion: reduce) { .gbar i::after { animation: none; } }
+.gbar .mid { position: absolute; left: 50%; top: 5px; bottom: 5px; width: 1.5px; margin-left: -.75px; background: rgba(231,236,239,.28); border-radius: 1px; }
+.gbar svg { position: absolute; top: 50%; width: 16px; height: 16px; margin-top: -8px; color: rgba(231,236,239,.45); filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); transition: color .3s; }
+.gbar .ih { left: 9px; } .gbar .ip { left: calc(50% + 8px); }
+.gbar[data-st="0"] .ih, .gbar[data-st="1"] .ip { color: #fff; }
+.gbar[data-st="1"] .ih, .gbar[data-st="2"] .ih, .gbar[data-st="2"] .ip { color: rgba(19,23,26,.75); filter: none; }
+.gnum { position: absolute; right: 11px; top: 0; bottom: 0; display: flex; align-items: center; font: 600 14px var(--f-num); font-variant-numeric: tabular-nums; color: #fff; opacity: .5; z-index: 1; will-change: opacity; text-shadow: 0 1px 1px rgba(0,0,0,.35); }
+.gnum small { font-size: 10px; margin-left: 1px; opacity: .8; }
+/* 完成棚 */
+/* 宝石箱: 暗い濃紺のベルベットのクッションを並べ、縁は細い金。名前は金属のネームプレート */
+#shelf { position: absolute; inset: 0; z-index: 3; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 10px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(110,125,180,.08), transparent 60%), #06080d; }
+#shelf[hidden] { display: none; }
+.shead { position: absolute; top: 8px; left: 64px; right: 64px; height: 46px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.shead b { font-size: 15px; letter-spacing: .1em; }
+.shead span { font: 12px var(--f-num); color: var(--muted); }
+.sgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: center; width: var(--sgw, auto); touch-action: pan-y; gap: 3px; padding: 3px; margin: 5px; border-radius: 12px; background: #020309;
+  box-shadow: 0 0 0 1px rgba(201,168,106,.55), 0 0 0 4px #0a0d18, 0 0 0 5px rgba(201,168,106,.32), 0 18px 40px rgba(0,0,0,.75); }
+.sitem, .sslot { position: relative; aspect-ratio: 1; border: 0; border-radius: 14px; padding: 0; overflow: hidden; display: grid; place-items: center;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .08 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"), radial-gradient(ellipse 90% 80% at 45% 30%, rgba(120,140,210,.14), transparent 70%), radial-gradient(circle at 50% 42%, rgba(0,0,0,.55) 0 30%, transparent 46%), linear-gradient(165deg, #161d38, #0c1124 60%, #060914);
+  box-shadow: inset 0 2px 2px rgba(255,255,255,.06), inset 0 -6px 10px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.45); }
+.sitem { cursor: pointer; color: var(--fg); }
+.sitem img { position: relative; z-index: 1; width: 60%; height: 60%; margin-top: -16%; border-radius: 50%; display: block; box-shadow: 0 8px 10px rgba(0,0,0,.6); }
+/* 真鍮のネームプレート: 角を丸くえぐった形、厚みと面取り、マイナスネジ、くすみと縁の黒ずみ */
+.sitem .pl{position:absolute;left:10%;right:10%;bottom:8%;height:21px;z-index:2;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
+.sitem .pl>div{position:absolute;inset:0;-webkit-mask:radial-gradient(circle at 0 0,#0000 3.5px,#000 4.1px) top left/51% 51% no-repeat,radial-gradient(circle at 100% 0,#0000 3.5px,#000 4.1px) top right/51% 51% no-repeat,radial-gradient(circle at 0 100%,#0000 3.5px,#000 4.1px) bottom left/51% 51% no-repeat,radial-gradient(circle at 100% 100%,#0000 3.5px,#000 4.1px) bottom right/51% 51% no-repeat}
+.sitem .pl .face{inset:1.3px 1.3px 1.6px;-webkit-mask:radial-gradient(circle at -1.3px -1.3px,#0000 4.8px,#000 5.4px) top left/51% 51% no-repeat,radial-gradient(circle at calc(100% + -1.3px) -1.3px,#0000 4.8px,#000 5.4px) top right/51% 51% no-repeat,radial-gradient(circle at -1.3px calc(100% + -1.3px),#0000 4.8px,#000 5.4px) bottom left/51% 51% no-repeat,radial-gradient(circle at calc(100% + -1.3px) calc(100% + -1.3px),#0000 4.8px,#000 5.4px) bottom right/51% 51% no-repeat}
+.sitem .pl .side{transform:translateY(1.6px);background:#2e2512!important}
+.sitem .pl b{position:absolute;left:12px;right:12px;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font:700 10px var(--f-ui);letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:21px;text-align:center}
+.sitem .pl i{position:absolute;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;z-index:1}
+.sitem .pl i::after{content:"";position:absolute;left:50%;top:50%;width:3.6px;height:.7px;margin:-.35px -1.8px;background:rgba(0,0,0,.6);box-shadow:0 .5px 0 rgba(255,255,255,.18)}
+.sitem .pl i.l{left:5px}.sitem .pl i.l::after{transform:rotate(35deg)}
+.sitem .pl i.r{right:5px}.sitem .pl i.r::after{transform:rotate(-60deg)}
+.sitem .pl.brass .rim{background:linear-gradient(180deg,#c9b88c,#8a7650 40%,#5b4a2c)}
+.sitem .pl.brass b{color:#2b2210;text-shadow:0 .7px 0 rgba(215,200,160,.35)}
+.sitem .pl.brass i{background:radial-gradient(circle at 35% 30%,#d8c9a0,#7c6a44 60%,#4a3d22);box-shadow:0 0 0 .5px rgba(30,22,8,.7),0 .5px .5px rgba(0,0,0,.5)}
+.sitem .pl.old1 .face{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='40'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.09 .25' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 0.18  0 0 0 0 0.18  0 0 0 0 0.18  0 0 0 1.0 -.3'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"), radial-gradient(ellipse 60% 70% at 50% 45%,rgba(230,215,170,.14),transparent 70%), radial-gradient(ellipse 120% 160% at 50% 50%,transparent 42%,rgba(30,20,6,.5)), repeating-linear-gradient(90deg,rgba(255,255,255,.03) 0 1px,rgba(0,0,0,.03) 1px 2px,transparent 2px 3px), linear-gradient(180deg,#ad9a6c,#97835a 50%,#8a7750)}
+.sitem .pl.old1 .face{box-shadow:inset 0 0 3px 1px rgba(28,18,5,.45),inset 0 -2px 3px rgba(28,18,5,.35)}
+.sitem:active { filter: brightness(1.15); }
+.scount { position: absolute; top: 7px; right: 8px; z-index: 3; font: 700 12px var(--f-num); font-style: normal; color: #ead7a4; padding: 2px 7px; border-radius: 10px; background: rgba(6,8,14,.72); border: 1px solid rgba(201,168,106,.45); }
+.sslot.none { opacity: .35; }
+.spager { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 4px; }
+.spager[hidden] { display: none; }
+.spager button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(201,168,106,.4); background: rgba(19,23,26,.6); color: #d9c38e; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.spager button:disabled { opacity: .3; cursor: default; }
+.spager span { font: 13px var(--f-num); color: #c9b78a; letter-spacing: .1em; min-width: 54px; text-align: center; }
+.sempty { color: var(--muted); font-size: 13px; line-height: 1.7; margin: 24px 4px; }
+.tools button.test { margin-left: auto; color: var(--muted); border-style: dashed; }
+header { display: flex; flex-direction: column; gap: 6px; }
+.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .06em; }
+.tier { font-size: 12px; color: var(--polish); letter-spacing: .08em; text-align: right; }
+.tier.done { color: var(--done); }
+.meters { display: grid; grid-template-columns: 1.25fr repeat(3, minmax(0, 1fr)); gap: 10px; }
+.meters.two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+#bP { background: var(--hammer); }
+#bP.polish { background: var(--polish); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.steps li { height: 40px; border-radius: 8px; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font: 500 12px var(--f-num); color: var(--muted); position: relative; overflow: hidden; }
+.steps li.now { color: var(--fg); border-color: var(--fg); }
+.steps li.done { color: var(--done); border-color: transparent; background: rgba(134,214,166,.12); }
+.steps li i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--polish); }
+.steps li.hammer i { background: var(--hammer); }
+.m.total .v { color: var(--done); }
+#bT { background: var(--done); }
+#bC { background: var(--hammer); }
+.m { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.m .k { font-size: 11px; color: var(--muted); letter-spacing: .1em; }
+.m .v { font-family: var(--f-num); font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.m .v small { font-size: 11px; color: var(--muted); margin-left: 2px; }
+.bar { height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--add); }
+#bS { background: var(--polish); }
+.log { font-size: 11.5px; color: var(--muted); font-family: var(--f-num); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+#stage {
+  position: relative; flex: 1; min-height: 0; border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--line);
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.012) 0 2px, rgba(0,0,0,.02) 2px 5px),
+    radial-gradient(ellipse at 50% 38%, var(--bench-hi), var(--bench) 78%);
+}
+#cv { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+#dc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } /* 埃だけを描く透明な層。ここだけを描き直す */
+#hint { position: absolute; left: 10px; top: 8px; right: 10px; font-size: 11.5px; color: var(--muted); pointer-events: none; line-height: 1.5; }
+#toast { position: absolute; left: 62px; bottom: 18px; z-index: 4; max-width: calc(100% - 72px); font-size: 12.5px; color: var(--fg); background: rgba(26,32,36,.9); border: 1px solid var(--line); padding: 5px 10px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#toast.on { opacity: 1; }
+#scene { position: absolute; right: 8px; bottom: 8px; font: 11px var(--f-ui); color: rgba(231,236,239,.78); letter-spacing: .06em; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.8); background: none; border: 0; padding: 4px; }
+#scene.tap { pointer-events: auto; cursor: pointer; color: var(--done); }
+#card { position: fixed; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; padding: 0 16px; z-index: 5; } /* 道具パネルの上に重ね、仕上がった玉は隠さない */
+#card[hidden] { display: none; }
+#sdone { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 12px; z-index: 4; pointer-events: none; } /* 下に出して、玉は上へ逃がす */
+#sdone .sbox { pointer-events: auto; }
+#sdone[hidden] { display: none; }
+.sbox { width: 100%; max-width: 340px; background: rgba(20,25,28,.95); border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px 14px; display: flex; flex-direction: column; gap: 6px; text-align: center; }
+.sbox h2 { margin: 0; font-size: 22px; letter-spacing: .06em; }
+#sdNext { margin-top: 10px; height: 48px; border-radius: 10px; border: 0; background: var(--done); color: var(--bench); font: 700 15px var(--f-ui); letter-spacing: .1em; cursor: pointer; }
+.cbox { width: 100%; max-width: 728px; background: rgba(20,25,28,.97); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 14px; padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+.cdone { font-size: 11px; letter-spacing: .2em; color: var(--done); }
+.cdone.isnew { color: #f2d48a; font-weight: 700; }
+.cbox h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: .04em; }
+.cplace { font-size: 12px; color: var(--muted); }
+.cbox p { margin: 4px 0 2px; font-size: 13px; line-height: 1.7; }
+.cstats { font: 11.5px var(--f-num); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ccredit { font-size: 10.5px; color: var(--muted); opacity: .8; }
+.cbox.min .cplace, .cbox.min #cFact, .cbox.min .cstats, .cbox.min .ccredit { display: none; }
+.cbtns { display: flex; gap: 8px; margin-top: 4px; }
+.cbtns button { flex: 1; }
+#cMore { height: 36px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--fg); font: 500 14px var(--f-ui); cursor: pointer; }
+#cMore[hidden] { display: none; }
+#cClose { height: 36px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--fg); font: 500 14px var(--f-ui); cursor: pointer; }
+#hint { text-shadow: 0 1px 3px rgba(0,0,0,.8); transition: opacity .4s; }
+#hint.off { opacity: 0; }
+/* 作業台の上端: 左にボタン、右に歯車。手で隠れにくい位置 */
+.topbar { position: absolute; left: 8px; right: 8px; top: 8px; display: flex; gap: 6px; align-items: center; z-index: 4; }
+.chip { height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid rgba(231,236,239,.25); background: rgba(19,23,26,.62); color: var(--fg); font: 500 12.5px var(--f-ui); cursor: pointer; }
+.chip.show { border-color: var(--done); color: var(--done); }
+.ibtn { width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 1px solid rgba(231,236,239,.25); background: rgba(19,23,26,.62); color: var(--fg); display: grid; place-items: center; cursor: pointer; }
+.ibtn.show { border-color: var(--done); color: var(--done); }
+.ibtn[hidden] { display: none; }
+.ibtn:active { filter: brightness(1.3); }
+#bShow { position: absolute; left: 8px; bottom: 8px; z-index: 4; } /* 押し間違えても困らないので、他のボタンから離して左下に */
+.chip[hidden] { display: none; }
+.gear { margin-left: auto; }
+#settings { position: absolute; inset: 0; z-index: 6; background: rgba(10,13,15,.45); display: flex; align-items: flex-start; justify-content: flex-end; padding: 62px 8px 8px; }
+#settings[hidden] { display: none; }
+.setbox { width: min(300px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.sethead { display: flex; align-items: center; justify-content: space-between; }
+.sethead b { font-size: 14px; letter-spacing: .1em; }
+.sethead button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--fg); font-size: 16px; cursor: pointer; }
+.setbox .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; font-size: 13px; }
+.setbox .row input[type=range] { grid-column: 1 / -1; }
+.setbox .row.dim { color: var(--muted); }
+.setbox select { font: inherit; color: var(--fg); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.setbox .row small { font-size: 11px; color: var(--muted); grid-column: 2; grid-row: 1; }
+.setbox input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--polish); }
+.setsec { margin-top: 4px; font-size: 11px; color: var(--muted); letter-spacing: .1em; border-top: 1px solid var(--line); padding-top: 10px; }
+.iorow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.setbox .io { height: 40px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--fg); font: 500 13px var(--f-ui); cursor: pointer; }
+.setbox .io.armed { background: rgba(200,70,60,.85); border-color: transparent; color: #fff; font-weight: 700; font-size: 12px; }
+.setbox .danger { height: 40px; border-radius: 8px; border: 1px solid rgba(230,120,110,.45); background: transparent; color: #e8a49c; font: 500 13px var(--f-ui); cursor: pointer; transition: background .15s; }
+.setbox .danger.armed { background: rgba(200,70,60,.85); border-color: transparent; color: #fff; font-weight: 700; }
+.setbox .danger:disabled { opacity: .35; cursor: default; }
+.setbox .test { height: 36px; border-radius: 8px; border: 1px dashed var(--line); background: transparent; color: var(--muted); font: 500 12.5px var(--f-ui); cursor: pointer; }
+#shelf { padding-top: 62px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.modes button {
+  height: 44px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--muted);
+  font: 700 15px var(--f-ui); letter-spacing: .12em; cursor: pointer;
+}
+.modes button[aria-pressed="true"] { color: var(--bench); border-color: transparent; }
+.modes button[data-mode="hammer"][aria-pressed="true"] { background: var(--hammer); }
+.modes button[data-mode="add"][aria-pressed="true"] { background: var(--add); }
+.modes button[data-mode="polish"][aria-pressed="true"] { background: var(--polish); }
+.sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sl label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.sl label b { font-family: var(--f-num); font-weight: 500; color: var(--fg); font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--polish); height: 28px; margin: 0; }
+.sl.off { opacity: .35; pointer-events: none; }
+.sliders.one { grid-template-columns: minmax(0, 1fr); }
+#act { height: 58px; border-radius: 12px; border: 0; font: 700 16px var(--f-ui); letter-spacing: .14em; color: var(--bench); background: var(--hammer); cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; transition: transform .06s; }
+#act.add { background: var(--add); }
+#act[hidden] { display: none; }
+#act.charging { transform: scale(.97); filter: brightness(1.12); }
+.tools button.show { border-color: var(--done); color: var(--done); }
+.grits { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.grits button {
+  height: 38px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted);
+  font: 500 12.5px var(--f-num); cursor: pointer; padding: 0; line-height: 1.15;
+}
+.grits button small { display: block; font: 400 10px var(--f-ui); letter-spacing: .04em; }
+.grits button[aria-pressed="true"] { color: var(--bench); background: var(--polish); border-color: transparent; }
+.grits button[aria-pressed="true"] small { color: var(--bench); }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.tools button {
+  height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent;
+  color: var(--fg); font: 500 12.5px var(--f-ui); cursor: pointer;
+}
+.tools button[aria-pressed="true"] { border-color: var(--polish); color: var(--polish); }
+.tools button.warn { color: var(--hammer); border-color: var(--hammer); }
+.tools .stock { margin-left: auto; align-self: center; font-size: 12px; color: var(--muted); font-family: var(--f-num); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); outline-offset: 2px; }
+@media (max-width: 420px) { .m .v { font-size: 15px; } .meters { gap: 8px; } }
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+</style>
+
+<div id="app">
+  <div id="stage">
+    <canvas id="cv" aria-label="アルミの玉。叩く、足す、磨くで仕上げる作業台"></canvas>
+    <canvas id="dc" aria-hidden="true"></canvas>
+    <div id="hint" hidden></div>
+    <button id="bShow" class="ibtn show" type="button" aria-label="残りを見る"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.8a6.6 6.6 0 0 0-3.9 11.9c.6.5 1 1.2 1 2v.6h5.8v-.6c0-.8.4-1.5 1-2A6.6 6.6 0 0 0 12 2.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.4 19.6h5.2M10.3 22h3.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 6.6a3 3 0 0 0-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></svg></button>
+    <div class="topbar">
+      <button id="bShelf" class="ibtn" type="button" aria-label="完成棚"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></g></svg></button>
+      <header class="gauge" aria-label="仕上がり">
+        <div class="gbar" id="gBar" data-st="0" role="img" aria-label="仕上がり（前半が叩く、後半が磨く）"><i id="gFill"></i><span class="mid"></span><svg class="ih" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" transform="rotate(-40 12 12)"><rect x="5.5" y="3" width="13" height="6" rx="1.3"/><rect x="10.6" y="8.2" width="2.8" height="13.3" rx="1.4"/></g></svg><svg class="ip" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2.5l1.7 5.3 5.3 1.7-5.3 1.7L10 16.5l-1.7-5.3L3 9.5l5.3-1.7zM18 13l.9 2.6 2.6.9-2.6.9L18 20l-.9-2.6-2.6-.9 2.6-.9z"/></svg><div class="gnum"><span id="gPct">0.00</span><small>%</small></div></div>
+      </header>
+      <button id="bGear" class="ibtn gear" type="button" aria-label="設定" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+      </button>
+    </div>
+    <div id="settings" hidden>
+      <div class="setbox" role="dialog" aria-labelledby="setTitle">
+        <div class="sethead"><b id="setTitle">設定</b><button id="setClose" type="button" aria-label="閉じる">×</button></div>
+        <label class="row"><span>効果音</span><input id="sndOn" type="checkbox" checked></label>
+        <label class="row"><span>効果音の音量</span><input id="sndVol" type="range" min="0" max="100" step="1" value="80"></label>
+        <label class="row"><span>BGM</span><select id="bgmSel"><option value="none">なし</option><option value="fire">焚き火</option><option value="river">川のせせらぎ</option><option value="waves">波</option><option value="rain">雨</option></select></label>
+        <label class="row"><span>BGMの音量</span><input id="bgmVol" type="range" min="0" max="100" step="1" value="50"></label>
+        <div class="setsec">この玉</div>
+        <button id="bDiscard" class="danger" type="button">この玉を破棄して新しい塊にする</button>
+        <div class="setsec">セーブデータ</div>
+        <div class="iorow"><button id="bExport" class="io" type="button">書き出す</button><button id="bImport" class="io" type="button">読み込む</button></div>
+        <input id="fImport" type="file" accept=".json,application/json" hidden>
+        <div class="setsec">動作確認用</div>
+        <button id="bFast" class="test" type="button">今の工程をすぐ完成させる</button>
+      </div>
+    </div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="sdone" hidden>
+      <div class="sbox" role="dialog" aria-labelledby="sdTitle">
+        <div class="cdone">工程完了</div>
+        <h2 id="sdTitle"></h2>
+        <div class="cplace" id="sdStats"></div>
+        <button id="sdNext" type="button"></button>
+      </div>
+    </div>
+    <div id="shelf" hidden>
+      <div class="shead"><b>完成棚</b><span id="shCount"></span></div>
+      <div class="sgrid" id="sgrid"></div>
+      <div class="spager" id="spager"><button id="spPrev" type="button" aria-label="前のページ"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="spNum"></span><button id="spNext" type="button" aria-label="次のページ"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <p class="sempty" id="sempty">まだ何も飾られていない。最初の一個を仕上げると、ここに並ぶ。</p>
+    </div>
+    <div id="card" hidden>
+      <div class="cbox" role="dialog" aria-labelledby="cTitle">
+        <div class="cdone" id="cDone">完成</div>
+        <h2 id="cTitle"></h2>
+        <div class="cplace" id="cPlace"></div>
+        <p id="cFact"></p>
+        <div class="cstats" id="cStats"></div>
+        <div class="ccredit">景色の写真: Poly Haven（CC0）</div>
+        <div class="cbtns"><button id="cMore" type="button">豆知識を見る</button><button id="cClose" type="button">閉じる</button></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const N = 720, TAU = Math.PI * 2, DT = TAU / N, R0 = 30; // 断面を720本の半径で持つ。単位はmm
+  const wi = i => ((i % N) + N) % N;
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+  let R = new Float32Array(N), SH = new Float32Array(N), FC = new Float32Array(N);
+  let CR = new Float32Array(N);
+  /* 玉の表面: 玉の半径を1とした座標で ±GS の範囲を G×G のマスに分け、場所ごとに状態を持つ。
+     SHg=艶 / CRg=シワの深さ / PGg=今の工程の進み(1で完了) / S0g=工程開始時の艶 / DXg,DYg=ハンマー痕の傾き */
+  const G = 96, GS = 1.12, GG = G * G;
+  let C0g = new Float32Array(GG); // 最初のシワの深さ
+  let TRg = new Float32Array(GG); // 磨いた直後だけ一瞬光る跡(保存しない)
+  let SHg = new Float32Array(GG), CRg = new Float32Array(GG), PGg = new Float32Array(GG), S0g = new Float32Array(GG), HMg = new Float32Array(GG);
+  /* ハンマー痕の模様: 丸いくぼみが重なり合った面。マスには「どれだけ叩かれたか(HMg)」だけを持ち、見た目はこの模様に掛ける */
+  const DMN = 320, DMT = new Float32Array(DMN * DMN * 2);
+  (function buildDimples() {
+    let seed = 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const owner = new Float32Array(DMN * DMN).fill(-1);
+    for (let k = 0; k < 1400; k++) {
+      const cx = (rnd() * 2 - 1) * GS, cy = (rnd() * 2 - 1) * GS, rad = 0.035 + rnd() * 0.04;
+      const x0 = Math.max(0, Math.floor(((cx - rad) / GS * 0.5 + 0.5) * DMN)), x1 = Math.min(DMN - 1, Math.ceil(((cx + rad) / GS * 0.5 + 0.5) * DMN));
+      const y0 = Math.max(0, Math.floor(((cy - rad) / GS * 0.5 + 0.5) * DMN)), y1 = Math.min(DMN - 1, Math.ceil(((cy + rad) / GS * 0.5 + 0.5) * DMN));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const u = ((x + 0.5) / DMN * 2 - 1) * GS, v = ((y + 0.5) / DMN * 2 - 1) * GS, dx = (u - cx) / rad, dy = (v - cy) / rad;
+        if (dx * dx + dy * dy > 1) continue;
+        const q = (y * DMN + x) * 2; DMT[q] = -dx * 0.22; DMT[q + 1] = -dy * 0.22; // くぼみの斜面は中心を向く
+      }
+    }
+  })();
+  const CNT = new Uint8Array(GG); let NIN = 0; // 進み具合に数えるマス(玉の内側)
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const u = ((i + 0.5) / G * 2 - 1) * GS, v = ((j + 0.5) / G * 2 - 1) * GS; if (Math.hypot(u, v) <= 0.99) { CNT[j * G + i] = 1; NIN++; } }
+  let D0 = new Float32Array(N), RH = new Float32Array(N); // 輪郭の最初のズレ / 縁を叩いた量
+  const NEED = 28;         // 同じ場所をおよそ28回叩くと叩き切り
+  const STAGES = ["叩く", "磨く"];
+  let stage = 0, pending = false; // pending: 工程は100%だが、まだ「次の工程へ」を押していない
+
+  /* くしゃくしゃのホイルの面。丸めた紙の折り目を調べた研究(Andresen ら 2007)に合わせて作る:
+     ・面は折り目で囲まれた多角形で、三角形が約半分、四角形が約3割
+     ・面の大きさはばらつきが大きい(対数正規分布)。短い折り目は、長い折り目が後から別の折り目に断ち切られたもの
+     ホイルは紙よりずっと薄いので折り目の数が多く、面は1〜3mmほどと細かい。
+     折り目の並び(左右どちら側か)の組み合わせで面を見分け、面ごとに向き・くぼみ・光る面か鈍い面かを決める */
+  const FTN = 384, FTS = 1.15, FTC = 5, FT = new Float32Array(FTN * FTN * FTC);
+  (function buildFoil() {
+    let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const gauss = () => Math.sqrt(-2 * Math.log(1e-9 + rnd())) * Math.cos(TAU * rnd());
+    // 折り目: 長いもの少数 + 長さが対数正規にばらつく短いもの多数
+    const segs = [];
+    const add = (L) => { const th = rnd() * Math.PI; segs.push({ px: (rnd() * 2 - 1) * FTS, py: (rnd() * 2 - 1) * FTS, dx: Math.cos(th), dy: Math.sin(th), L, id: segs.length + 1, ridge: rnd() < 0.5 ? 1 : -1 }); };
+    for (let k = 0; k < 28; k++) add(4);
+    for (let k = 0; k < 650; k++) add(Math.min(1.2, Math.exp(Math.log(0.12) + 0.8 * gauss())));
+    // 速く引けるよう、短い折り目は格子のマスに登録する
+    const GB = 24, bins = Array.from({ length: GB * GB }, () => []), longs = [];
+    for (const S of segs) {
+      if (S.L >= 2) { longs.push(S); continue; }
+      const ex = Math.abs(S.dx) * S.L + 0.02, ey = Math.abs(S.dy) * S.L + 0.02;
+      const x0 = Math.floor(((S.px - ex) / FTS * 0.5 + 0.5) * GB), x1 = Math.floor(((S.px + ex) / FTS * 0.5 + 0.5) * GB);
+      const y0 = Math.floor(((S.py - ey) / FTS * 0.5 + 0.5) * GB), y1 = Math.floor(((S.py + ey) / FTS * 0.5 + 0.5) * GB);
+      for (let y = Math.max(0, y0); y <= Math.min(GB - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(GB - 1, x1); x++) bins[y * GB + x].push(S);
+    }
+    const hf = h => { h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    for (let y = 0; y < FTN; y++) for (let x = 0; x < FTN; x++) {
+      const u = ((x + 0.5) / FTN * 2 - 1) * FTS, v = ((y + 0.5) / FTN * 2 - 1) * FTS;
+      const bx = clamp(Math.floor((u / FTS * 0.5 + 0.5) * GB), 0, GB - 1), by = clamp(Math.floor((v / FTS * 0.5 + 0.5) * GB), 0, GB - 1);
+      let h = 0x9e3779b9 | 0, edge = 0;
+      const visit = S => {
+        const rx = u - S.px, ry = v - S.py, t = rx * S.dx + ry * S.dy;
+        if (Math.abs(t) > S.L) return; // 折り目の端より先には効かない
+        const d = -rx * S.dy + ry * S.dx;
+        h = Math.imul(h ^ (d > 0 ? S.id * 2 : S.id * 2 + 1), 0x01000193);
+        const ad = Math.abs(d) * FTN / (2 * FTS); // 画素単位の距離
+        if (ad < 1.2) edge += (1 - ad / 1.2) * 0.55 * S.ridge;
+      };
+      for (const S of longs) visit(S);
+      for (const S of bins[by * GB + bx]) visit(S);
+      // 面ごとの性質
+      const r1 = hf(h), r2 = hf(h + 101), r3 = hf(h + 202), r4 = hf(h + 303);
+      const ang = r1 * TAU, mag = 0.42 * Math.sqrt(r2);
+      // 大きなうねり: 丸めた時の大きなへこみ・出っぱり。隣り合う面はだいたい同じ向きを向く
+      const bigx = 0.32 * Math.sin(u * 4.1 + 1.3) * Math.cos(v * 3.3 - 0.4) + 0.18 * Math.sin(u * 9.7 - v * 6.1 + 2.2);
+      const bigy = 0.32 * Math.cos(u * 3.7 - 2.1) * Math.sin(v * 4.6 + 0.9) + 0.18 * Math.cos(u * 7.3 + v * 8.9 - 1.1);
+      // 面の中のごく細かいシワ(わずかな波打ち)
+      const wob = 0.05 * Math.sin(u * 140 + Math.sin(v * 97) * 3) * Math.sin(v * 131 + u * 23);
+      const k = (y * FTN + x) * FTC;
+      FT[k] = Math.cos(ang) * mag + bigx + wob; FT[k + 1] = Math.sin(ang) * mag + bigy - wob;
+      FT[k + 2] = r3;                     // くぼみ具合(低いほど奥まって暗い)
+      FT[k + 3] = clamp(edge, -1, 1);     // 折り目の稜線(+明るい / -暗い谷)
+      FT[k + 4] = r4 < 0.28 ? 1 : 0;      // 鈍い面(ホイルの裏側)が外に出ている所
+    }
+  })();
+  let used = 0; // 足した素材の累計(上限なし)
+  let cnt = { hits: 0, adds: 0, dist: 0, work: 0, last: 0 };
+  const opt = { mode: "hammer", head: 5, grit: 0, guide: false, sound: true, speed: 1, vol: 0.8, bgm: "none", bvol: 0.5 };
+  try { const st = JSON.parse(localStorage.getItem("alumi-settings") || "{}"); if (typeof st.sound === "boolean") opt.sound = st.sound; if (typeof st.vol === "number") opt.vol = st.vol; if (typeof st.bgm === "string") opt.bgm = st.bgm; if (typeof st.bvol === "number") opt.bvol = st.bvol; } catch (e) {}
+  // ヤスリの番手。cap=その番手で出せる艶の上限、rate=進む速さ、cut=痕や盛り上がりを削る力、wear=削れて軽くなる量
+  const GRITS = [
+    { name: "磨く", sub: "", cap: 1.00, rate: 1.00, cut: 0.02 }
+  ];
+  // 長押しの強さ: 1→10→1 を往復する。離した瞬間の強さで打つ
+  const POW_PERIOD = 1400;
+  const powAt = t0 => { const x = ((performance.now() - t0) / POW_PERIOD) % 1; return 1 + 9 * (x < 0.5 ? x * 2 : 2 - x * 2); };
+  const view = { zoom: 1, x: 0, y: 0 };
+
+  /* ---------- 物理 ---------- */
+  function area() { let a = 0; for (let i = 0; i < N; i++) a += R[i] * R[i]; return a * 0.5 * DT; }
+  function meanR() { return Math.sqrt(area() / Math.PI); }
+  function weightG() { const r = meanR(); return 4 / 3 * Math.PI * r * r * r * 0.0027; } // アルミ密度 2.7 g/cm3
+  function gPerArea() { return 0.0027 * 2 * meanR(); } // 断面積1mm2あたりの重量(球の体積の微分)
+
+  function newBall() {
+    const A = [], P = [];
+    for (let k = 2; k <= 5; k++) { A[k] = (0.022 + 0.02 * Math.random()) / (k * 0.5); P[k] = Math.random() * TAU; }
+    for (let i = 0; i < N; i++) {
+      let v = 0; const t = i * DT;
+      for (let k = 2; k <= 5; k++) v += A[k] * Math.cos(k * t + P[k]);
+      R[i] = R0 * (1 + v);
+    }
+    for (let f = 0; f < 6; f++) {
+      const c = Math.random() * N, s = 10 + Math.random() * 20, amp = f < 4 ? -(0.05 + Math.random() * 0.07) : (0.03 + Math.random() * 0.05);
+      for (let i = 0; i < N; i++) { let d = Math.abs(i - c); d = Math.min(d, N - d); R[i] *= 1 + amp * Math.exp(-0.5 * (d / s) * (d / s)); }
+    }
+    const k = R0 / meanR(); for (let i = 0; i < N; i++) R[i] *= k;
+    // 輪郭の角ばったガタつき(シワの断面): 不規則な間隔の頂点を直線でつなぐ
+    { const knots = []; let t = 0; while (t < N) { knots.push([t, (Math.random() - 0.5) * 2.6]); t += 6 + Math.random() * 22; }
+      knots.push([N, knots[0][1]]);
+      for (let k = 0; k < knots.length - 1; k++) { const [t0, v0] = knots[k], [t1, v1] = knots[k + 1];
+        for (let i = Math.ceil(t0); i < t1 && i < N; i++) R[i] += v0 + (v1 - v0) * (i - t0) / (t1 - t0); } }
+    const Rc = meanR(); for (let i = 0; i < N; i++) { D0[i] = R[i] - Rc; RH[i] = 0; FC[i] = 0; SH[i] = 0; CR[i] = 0; }
+    for (let q = 0; q < GG; q++) { SHg[q] = 0.80 + Math.random() * 0.06; CRg[q] = C0g[q] = 0.88 + Math.random() * 0.12; PGg[q] = 0; S0g[q] = SHg[q]; HMg[q] = 0; }
+    stage = 0; pending = false; used = 0; opt.grit = 0; cnt = { hits: 0, adds: 0, dist: 0, work: 0, last: 0 };
+  }
+
+  function touchWork() { const n = performance.now(); if (cnt.last && n - cnt.last < 20000) cnt.work += n - cnt.last; cnt.last = n; }
+
+  // 輪郭: 縁を叩いた量に応じて、最初のガタつきが消えて真円に近づく(断面積は保つ)
+  function applyShape() {
+    const A = area(), Rc = Math.sqrt(A / Math.PI);
+    for (let i = 0; i < N; i++) R[i] = Rc + D0[i] * (1 - Math.min(1, RH[i] / NEED));
+    const k = Math.sqrt(A / area()); for (let i = 0; i < N; i++) R[i] *= k;
+  }
+  // 玉の座標(mm)→マスの位置
+  const toGrid = (wx, wy, Rt) => [((wx / Rt) / GS * 0.5 + 0.5) * G - 0.5, ((wy / Rt) / GS * 0.5 + 0.5) * G - 0.5];
+  function eachCell(gx, gy, rc, fn) {
+    const r = Math.ceil(rc * 2.6);
+    for (let j = Math.max(0, Math.floor(gy) - r); j <= Math.min(G - 1, Math.ceil(gy) + r); j++)
+      for (let i = Math.max(0, Math.floor(gx) - r); i <= Math.min(G - 1, Math.ceil(gx) + r); i++) {
+        const d2 = ((i - gx) ** 2 + (j - gy) ** 2) / (rc * rc); if (d2 > 6.8) continue;
+        fn(j * G + i, Math.exp(-0.5 * d2));
+      }
+  }
+  // 叩く: どこを叩いてもシワが潰れて梨地になる。縁の近くを叩いた時だけ輪郭も整う
+  function onBall(wx, wy) { let th = Math.atan2(wy, wx); if (th < 0) th += TAU; return Math.hypot(wx, wy) / R[wi(Math.round(th / DT))] <= 1.2; }
+  function hammerAt(wx, wy) {
+    const Rt = meanR(), d = Math.hypot(wx, wy); let th = Math.atan2(wy, wx); if (th < 0) th += TAU;
+    const rho = d / R[wi(Math.round(th / DT))];
+    if (rho > 1.2) return false;
+    const [gx, gy] = toGrid(wx, wy, Rt), rc = 0.065 / (2 * GS) * G;
+    eachCell(gx, gy, rc, (q, w) => {
+      PGg[q] = Math.min(1.05, PGg[q] + w * opt.speed / NEED);
+      const t = Math.min(1, PGg[q]);
+      CRg[q] = C0g[q] * (1 - t);                       // シワは叩いた回数に応じて潰れる
+      SHg[q] = S0g[q] + (0.35 - S0g[q]) * Math.pow(t, 0.6); // 光るホイル→鈍い梨地
+      HMg[q] = Math.pow(t, 0.7);                       // ハンマー痕が増えていく
+    });
+    const f = sstep(0.7, 0.93, rho);
+    if (f > 0) { const si = 0.085 / DT, ic = Math.round(th / DT); for (let j = -Math.ceil(si * 2.6); j <= Math.ceil(si * 2.6); j++) RH[wi(ic + j)] += Math.exp(-0.5 * (j / si) ** 2) * f * opt.speed; applyShape(); }
+    return true;
+  }
+  // 磨く: なぞった所だけが、今の番手の仕上がりへ近づく。番手が細かいほど時間がかかる
+  function polishAt(wx, wy, dist) {
+    const Rt = meanR(), d = Math.hypot(wx, wy); let th = Math.atan2(wy, wx); if (th < 0) th += TAU;
+    if (d / R[wi(Math.round(th / DT))] > 1.12) return 0;
+    const g = GRITS[opt.grit], [gx, gy] = toGrid(wx, wy, Rt), rc = 0.085 / (2 * GS) * G, f = Math.min(dist / (0.085 * Rt), 3);
+    eachCell(gx, gy, rc, (q, w) => {
+      const a = w * f;
+      PGg[q] = Math.min(1.05, PGg[q] + POLISH_K * g.rate * a * opt.speed);
+      TRg[q] = Math.min(1, TRg[q] + 0.5 * w);
+      const t = Math.min(1, PGg[q]), e = 1 - Math.pow(1 - t, 1.6);
+      SHg[q] = S0g[q] + (g.cap - S0g[q]) * e;
+      HMg[q] = Math.min(HMg[q], 1 - Math.min(1, PGg[q] / 0.12)); // 磨き始めの1割ほどでハンマー痕が消えていく(最初の手応え)
+    });
+    return dist;
+  }
+  // その場所の進み具合と艶(音の調整に使う)
+  function cellAt(wx, wy) { const Rt = meanR(), [gx, gy] = toGrid(wx, wy, Rt), i = clamp(Math.round(gx), 0, G - 1), j = clamp(Math.round(gy), 0, G - 1); return j * G + i; }
+  const pgAt = (wx, wy) => Math.min(1, PGg[cellAt(wx, wy)]), shAt = (wx, wy) => SHg[cellAt(wx, wy)];
+  const POLISH_K = 0.0009; // 磨きは叩きと同じくらいの時間で鏡面まで
+  // 工程の進み: 玉の内側のマスの完了割合(叩く工程は縁の整い具合も含める)
+  // 工程の進み: 玉の内側のマスの平均。ただし完了は「全部のマスが終わった時」だけ(取り残し1マスでも99.9%止まり)
+  // 完了は「平均99.8%以上」かつ「どのマスも6割以上進んでいる」時。完了した瞬間に残りは仕上がった扱いにそろえる
+  function stageProgress() {
+    let p = 0, left = 0, minP = 1;
+    for (let q = 0; q < GG; q++) if (CNT[q]) { const v = Math.min(1, PGg[q]); p += v; if (v < 1) left++; if (v < minP) minP = v; }
+    p /= NIN;
+    if (stage === 0) { let r = 0; for (let i = 0; i < N; i++) { const v = Math.min(1, RH[i] / NEED); r += v; if (v < 1) left++; if (v < minP) minP = v; } p = 0.85 * p + 0.15 * r / N; }
+    stageLeft = left;
+    return p >= 0.998 && minP >= 0.6 ? 1 : Math.min(p, 0.997);
+  }
+  let stageLeft = 0;
+  // 工程の仕上がりにそろえる(完了時・テストボタン)
+  function finishStage() {
+    if (stage === 0) { for (let i = 0; i < N; i++) RH[i] = Math.max(RH[i], NEED); applyShape(); for (let q = 0; q < GG; q++) { PGg[q] = Math.max(PGg[q], 1); CRg[q] = 0; SHg[q] = 0.35; HMg[q] = 1; } }
+    else { for (let q = 0; q < GG; q++) { PGg[q] = Math.max(PGg[q], 1); SHg[q] = 1; HMg[q] = 0; } }
+  }
+  function startStage(n) {
+    stage = n; opt.grit = clamp(n - 1, 0, GRITS.length - 1);
+    if (n >= 1) {
+      // 叩き切った: 形とシワを仕上げた状態にそろえる
+      for (let i = 0; i < N; i++) RH[i] = NEED; applyShape();
+      for (let q = 0; q < GG; q++) { CRg[q] = 0; S0g[q] = n === 1 ? 0.35 : GRITS[n - 2].cap; SHg[q] = S0g[q]; PGg[q] = 0; HMg[q] = n === 1 ? 1 : 0; }
+    }
+  }
+
+  /* ---------- 描画 ---------- */
+  const cv = $("cv"), ctx = cv.getContext("2d"), dc = $("dc"), dx = dc.getContext("2d");
+  const oc = document.createElement("canvas"), octx = oc.getContext("2d");
+  let W = 2, H = 2, img = null, dirtyBall = true, raf = 0, dirtyUI = true;
+  const noise = new Float32Array(65536); for (let i = 0; i < 65536; i++) noise[i] = Math.random() - 0.5;
+  const DV = new Float32Array(N), SL = new Float32Array(N);
+  /* 映り込む環境: 撮影スタジオを正距円筒マップ(HDR)で持つ。
+     az=0 がカメラ側、±180° が玉の真後ろ。el=+90° が天井。
+     磨きの度合いに応じてぼかした版を5段階用意し、粗いほどぼけた反射になる(金属は拡散反射を持たない) */
+  const EW = 512, EH = 256, LV = 6;
+  let ENV = [], ROT = 0;
+  // 2x2平均で半分の解像度へ
+  function down(src, w, h) {
+    const W2 = w / 2, H2 = h / 2, o = new Float32Array(W2 * H2 * 3);
+    for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) for (let c = 0; c < 3; c++) {
+      const q = (j * 2 * w + i * 2) * 3 + c;
+      o[(j * W2 + i) * 3 + c] = (src[q] + src[q + 3] + src[q + w * 3] + src[q + w * 3 + 3]) / 4;
+    }
+    return o;
+  }
+  // 横方向は緯度で広げ、極付近の詰まりを補正するガウスぼかし
+  function blur(src, w, h, sig) {
+    const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
+    for (let j = 0; j < h; j++) {
+      const el = (0.5 - (j + 0.5) / h) * Math.PI, sx = Math.min(w / 3, sig / Math.max(Math.cos(el), 0.12));
+      const rad = Math.min(Math.ceil(sx * 2.5), w / 2 | 0), wts = []; let ws = 0;
+      for (let d = -rad; d <= rad; d++) { const v = Math.exp(-0.5 * (d / sx) ** 2); wts.push(v); ws += v; }
+      for (let i = 0; i < w; i++) {
+        let a = 0, bb = 0, c = 0;
+        for (let d = -rad; d <= rad; d++) { const q = (j * w + ((i + d) % w + w) % w) * 3, v = wts[d + rad]; a += src[q] * v; bb += src[q + 1] * v; c += src[q + 2] * v; }
+        const k = (j * w + i) * 3; tmp[k] = a / ws; tmp[k + 1] = bb / ws; tmp[k + 2] = c / ws;
+      }
+    }
+    const rad = Math.ceil(sig * 2.5);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      let a = 0, bb = 0, c = 0, ws = 0;
+      for (let d = -rad; d <= rad; d++) { const jj = clamp(j + d, 0, h - 1), q = (jj * w + i) * 3, v = Math.exp(-0.5 * (d / sig) ** 2); a += tmp[q] * v; bb += tmp[q + 1] * v; c += tmp[q + 2] * v; ws += v; }
+      const k = (j * w + i) * 3; out[k] = a / ws; out[k + 1] = bb / ws; out[k + 2] = c / ws;
+    }
+    return out;
+  }
+  // 磨きの段階ごとのぼけ(度): 0, 0.9, 2.1, 4.9, 11, 25。ぼけの強い段ほど低い解像度で作る
+  function buildLevels(base, w, h) {
+    let m = base, mw = w, mh = h; const L = [{ m: base, w, h }];
+    while (mw > 512) { m = down(m, mw, mh); mw /= 2; mh /= 2; }
+    L.push({ m: blur(m, mw, mh, 1.3 * mw / 512), w: mw, h: mh });
+    L.push({ m: blur(m, mw, mh, 3 * mw / 512), w: mw, h: mh });
+    while (mw > 256) { m = down(m, mw, mh); mw /= 2; mh /= 2; }
+    for (const sg of [3.5, 8, 18]) L.push({ m: blur(m, mw, mh, sg * mw / 256), w: mw, h: mh });
+    return L;
+  }
+  (function buildEnv() {
+    const D = Math.PI / 180, base = new Float32Array(EW * EH * 3);
+    const wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
+    // 角の丸い四角形の光源。中心ほど明るく、縁はやわらかく落ちる(ソフトボックスの見え方)
+    const box = (az, el, az0, el0, w, h, soft) => {
+      const dx = Math.abs(wrap(az - az0)) * Math.cos(el) / (w * D / 2), dy = Math.abs(el - el0 * D) / (h * D / 2);
+      const e = soft / Math.max(w, h) * 2;
+      return (1 - sstep(1 - e, 1 + e, dx)) * (1 - sstep(1 - e, 1 + e, dy)) * (1 - 0.28 * (dx * dx + dy * dy));
+    };
+    for (let j = 0; j < EH; j++) {
+      const el = (0.5 - (j + 0.5) / EH) * Math.PI;
+      for (let i = 0; i < EW; i++) {
+        const az = ((i + 0.5) / EW * 2 - 1) * Math.PI, k = (j * EW + i) * 3;
+        let r, g, b;
+        if (el >= 0) {
+          // 壁: 床際がほんのり明るく(床からの照り返し)、上へ行くほど暗い灰色
+          const t = el / (Math.PI / 2);
+          const v = 0.055 + 0.10 * Math.exp(-el / (6 * D)) + 0.03 * t;
+          r = v * 0.97; g = v; b = v * 1.06;
+        } else {
+          // 床(作業台): 暖色寄りの暗い面。手前のキー光が落ちる所だけ明るい
+          const v = 0.025 + 0.05 * Math.exp(el / (10 * D)) + 0.16 * box(az, el, -35 * D, -28, 70, 30, 30);
+          r = v * 1.10; g = v * 0.98; b = v * 0.86;
+        }
+        // 撮影者側(玉の中央に映る所)は暗い
+        const cam = Math.exp(-(az * az) / (2 * (16 * D) ** 2) - ((el - 4 * D) ** 2) / (2 * (14 * D) ** 2));
+        r *= 1 - 0.75 * cam; g *= 1 - 0.75 * cam; b *= 1 - 0.75 * cam;
+        // 光源
+        let L = 0;
+        L += 1.6 * (1 - sstep(18 * D, 20 * D, Math.PI / 2 - el)) * (1 - 0.3 * (Math.PI / 2 - el) / (20 * D)); // 天井の大きな面光源
+        L += 7.0 * box(az, el, -40 * D, 22, 28, 32, 1.6);   // キー: 左手前のソフトボックス
+        L += 5.0 * box(az, el, 58 * D, 18, 9, 64, 1.0);     // フィル: 右のストリップ
+        L += 3.5 * box(az, el, -150 * D, 18, 14, 70, 1.5);  // リム: 左奥(玉の輪郭に細く光る)
+        L += 2.5 * box(az, el, 148 * D, 22, 10, 60, 1.5);   // リム: 右奥
+        L += 0.35 * box(az, el, 0, 34, 80, 18, 20);        // 撮影者の背後の白壁(上部をうっすら)
+        base[k] = r + L; base[k + 1] = g + L * 0.985; base[k + 2] = b + L * 0.96;
+      }
+    }
+    ENV = buildLevels(base, EW, EH);
+  })();
+
+  /* 映り込む景色: Poly Haven の実写HDRI(CC0)。上半分が仮数RGB、下半分が指数のPNGに詰めてある。
+     玉ごとにランダムで選ぶ。読み込むまではスタジオ照明のまま */
+  const SCENES = [
+    { file: "env/san_giuseppe_bridge_2k.png", name: "ヴェネツィアの運河", place: "イタリア・ヴェネツィア", fact: "ヴェネツィアは100を超える小さな島々を、400ほどの橋でつないだ水の都。建物は干潟に打ち込んだ無数の木の杭の上に建っている。泥の中は酸素がほとんどないので、木の杭は何百年も腐りにくい。", rot: 0.8037 },
+    { file: "env/venice_sunset_1k.png", name: "ヴェネツィアの夕暮れ", place: "イタリア・ヴェネツィア", fact: "ヴェネツィアでは秋から冬にかけて、潮位が上がって街が水につかる「アックア・アルタ（高潮）」が起きる。2020年からは、ラグーンの入口で海をせき止める可動式の防潮堤「MOSE（モーゼ）」が使われている。", rot: 0.8027 },
+    { file: "env/blouberg_sunrise_2_1k.png", name: "ブラウベルグの浜辺の朝", place: "南アフリカ・ケープタウン近郊", fact: "ブラウベルグの浜辺は、湾の向こうにテーブルマウンテンを望む眺めで知られる。夏には「ケープ・ドクター」と呼ばれる強い南東風が吹き、カイトサーフィンの名所にもなっている。", rot: 0.3496 },
+    { file: "env/spruit_sunrise_1k.png", name: "朝霧の草原", place: "撮影地の記載なし", fact: "晴れて風の弱い夜は、地面の熱が空へ逃げて冷え込み、地表近くの空気が冷やされて霧ができる。これを「放射霧」と呼び、日が昇って地面が温まると消えていく。", rot: 0.8037 },
+    { file: "env/pedestrian_overpass_1k.png", name: "歩道橋からの眺め", place: "撮影地の記載なし", fact: "金属の橋は気温で伸び縮みする。鋼は1℃上がると長さ1mあたり約0.012mm伸びるため、長い橋には伸縮装置という継ぎ目が付いている。ちなみにアルミの伸び縮みは鋼のおよそ2倍。", rot: 0.7607 },
+    { file: "env/quarry_01_1k.png", name: "白い採石場", place: "撮影地の記載なし", fact: "採石場で掘り出された石や砂は、砕いて骨材としてコンクリートやアスファルトの材料になる。コンクリートの体積のおよそ6〜7割は、砂や砕石などの骨材が占めている。", rot: 0.8027 },
+    { file: "env/moonless_golf_1k.png", name: "星空のゴルフ場", place: "撮影地の記載なし", fact: "月のない夜は、星がいちばんよく見える。街明かりの届かない場所なら、肉眼で見える星は数千個とされる。星がまたたくのは、大気の揺らぎで光の進む向きが細かく変わるため。", rot: 0.122 },
+    { file: "env/shanghai_bund_1k.png", name: "上海・外灘の夜景", place: "中国・上海", fact: "外灘（バンド）は黄浦江の西岸に沿う通りで、20世紀前半に建てられた西洋風の建物が並び「万国建築博覧会」とも呼ばれる。対岸の陸家嘴に立つ東方明珠電視塔は、高さ468m。", rot: 0.05 },
+    { file: "env/spiaggia_di_mondello_1k.png", name: "モンデッロの浜辺", place: "イタリア・シチリア島パレルモ", fact: "モンデッロは、ペッレグリーノ山とガッロ山という2つの岬にはさまれた白い砂浜。もとは湿地に囲まれた小さな漁村で、湿地が干拓されてから海辺の保養地として栄えた。", rot: 0.95 },
+    { file: "env/alps_field_1k.png", name: "アルプスの谷の草原", place: "スイス東部", fact: "アルプスでは夏になると牛を山の上の牧草地へ連れて行き、秋に麓へ戻す放牧が今も続いている。夏の間、高原で作られるチーズは「アルプチーズ」と呼ばれる。", rot: 0.95 },
+    { file: "env/autumn_forest_04_1k.png", name: "晩秋の森", place: "ドイツ南西部・シュトゥットガルト近郊", fact: "落葉樹は秋になると、葉の付け根に「離層」という仕切りを作って葉を落とす。冬は根から水を吸いにくくなるため、水が逃げていく葉を手放して冬を越す仕組みだ。", rot: 0.8 },
+    { file: "env/goegap_road_1k.png", name: "ナマクワランドの荒野の道", place: "南アフリカ・北ケープ州", fact: "この一帯は雨の少ない半砂漠だが、冬にしっかり雨が降った年は、春（8〜9月ごろ）に大地一面が野の花で埋めつくされる。花が咲くかどうかは、その年の冬の雨しだい。", rot: 0.85 },
+    { file: "env/canary_wharf_1k.png", name: "ロンドンのカナリー・ワーフ", place: "イギリス・ロンドン", fact: "カナリー・ワーフは、かつて船の荷揚げでにぎわった西インド・ドックの跡地に造られた金融街。1988年に建設が始まり、1991年に完成したワン・カナダ・スクエアは高さ235m。", rot: 0.85 },
+    { file: "env/mirrored_hall_1k.png", name: "鏡の間の廃墟", place: "ポーランド南西部", fact: "16世紀ごろのヨーロッパの鏡は、ガラスの裏にスズと水銀を混ぜた合金を貼って作られていた。1835年、ドイツの化学者リービッヒがガラスに銀を化学的に付ける方法を考え出し、今の鏡のもとになった。", rot: 0.95 },
+    { file: "env/lauter_waterfall_1k.png", name: "森の渓流", place: "ドイツ南部", fact: "川のせせらぎの音は、水が石にぶつかる音というより、水に巻き込まれた小さな泡が震えて出す音だと考えられている。泡が小さいほど高い音になる。", rot: 0.1 },
+    { file: "env/metro_noord_1k.png", name: "アムステルダムの地下鉄駅", place: "オランダ・アムステルダム", fact: "ノールト駅は、2018年7月に開業した地下鉄52号線（南北線）の北の終点。この路線は、運河と古い建物が密集した旧市街の地下を掘り進めて造られた。", rot: 0.15 },
+    { file: "env/the_sky_is_on_fire_1k.png", name: "燃える夕焼けの海辺", place: "南アフリカ・ケープタウン", fact: "夕焼けが赤いのは、低い太陽の光が空気の中を長い距離通るうちに、散らばりやすい青い光が先に失われ、赤い光が残って届くため。昼の空が青いのも、同じ散らばり方による。", rot: 0.05 },
+    { file: "env/drakensberg_solitary_mountain_1k.png", name: "ドラケンスバーグの山並み", place: "南アフリカ・ドラケンスバーグ山脈", fact: "ドラケンスバーグは「竜の山」という意味。山々には先住民サンの人々が描いた岩絵が数千点も残り、「世界最大の岩絵の画廊」とも呼ばれて、2000年に世界遺産になった。", rot: 0.96 },
+    { file: "env/dresden_station_night_1k.png", name: "ドレスデン中央駅の夜", place: "ドイツ・ドレスデン", fact: "1898年にできたドレスデン中央駅は、2006年に建築家ノーマン・フォスターの設計で改修された。ホームを覆う白い屋根は、テフロンで覆ったガラス繊維の膜でできていて、昼は日の光をやわらかく通す。", rot: 0.823 },
+    { file: "env/epping_forest_02_1k.png", name: "エッピングの森", place: "イギリス・ロンドン北東", fact: "この森では昔、木を地面から2mほどの高さで切り、伸びた枝を薪に使っていた。牛や鹿に新芽を食べられないための工夫で、こうして育った「ポラード」と呼ばれる太く低い古木が今も残る。", rot: 0.43 },
+    { file: "env/lake_pier_1k.png", name: "ボーデン湖の桟橋", place: "ドイツ南部・ボーデン湖", fact: "ボーデン湖はドイツ・オーストリア・スイスの3か国に囲まれているが、湖の上の国境は決まっていない。3か国の意見がまとまらず、国際法の珍しい例として知られている。", rot: 0.955 },
+    { file: "env/lilienstein_1k.png", name: "リリエンシュタインのふもと", place: "ドイツ・ザクセン・スイス国立公園", fact: "リリエンシュタインは、頂上が平らな「テーブルマウンテン」と呼ばれる砂岩の山で、高さは415m。この地方のテーブルマウンテンの中で、エルベ川の右岸にあるのはこの山だけ。", rot: 0.961 },
+    { file: "env/modern_evening_street_1k.png", name: "ヴロツワフの夕暮れの街", place: "ポーランド・ヴロツワフ", fact: "ヴロツワフの街角には、小人（クラスナル）の小さな銅像があちこちに置かれている。共産主義時代に小人を目印にした抗議運動がもとで、非公式のものを含めると400体以上あるとも言われる。", rot: 0.408 },
+    { file: "env/neuer_zollhof_1k.png", name: "デュッセルドルフのゲーリー建築", place: "ドイツ・デュッセルドルフ", fact: "建築家フランク・ゲーリーが設計し、1998年に完成した3棟のビル。白いしっくい、赤いれんが、ステンレスと外壁が1棟ずつ違い、真ん中のステンレスの棟には両隣の建物がゆがんで映る。", rot: 0.589 },
+    { file: "env/ninomaru_teien_1k.png", name: "名古屋城二之丸庭園", place: "日本・愛知県名古屋市", fact: "名古屋城の二之丸御殿の北側に広がる、約3万㎡の大名庭園。お城の御殿の庭としては日本一の広さとされ、滝に見立てた石組みの上に石橋を架けるなど、手の込んだ技が使われている。", rot: 0.922 },
+    { file: "env/quattro_canti_1k.png", name: "パレルモのクアットロ・カンティ", place: "イタリア・シチリア島パレルモ", fact: "2本の大通りが交わる交差点を、4つの建物の曲がった壁が囲む広場。1608〜1620年に造られ、それぞれの壁には下から四季の噴水、スペイン王の像、パレルモの守護聖女の像が並ぶ。", rot: 0.96 },
+    { file: "env/rogland_clear_night_1k.png", name: "荒野の天の川", place: "南アフリカ・北ケープ州", fact: "天の川は、私たちのいる銀河を内側から横向きに見た姿。南半球では、銀河の中心があるいて座の方向が空高く昇るので、北半球よりも天の川が太く明るく見える。", rot: 0.421 },
+    { file: "env/satara_night_1k.png", name: "サバンナの星空", place: "南アフリカ・クルーガー国立公園", fact: "南半球の夜空では、南十字星が南の方角を知る目印になる。十字の長い方の棒を、その長さの約4.5倍だけ伸ばしたあたりが、ほぼ真南の空の中心「天の南極」にあたる。", rot: 0.883 },
+    { file: "env/scythian_tombs_2_1k.png", name: "スキタイの古墳がある草原", place: "ウクライナ", fact: "ウクライナの草原には「クルガン」と呼ばれる土を盛った古い墓が点在している。紀元前にこの地を馬で駆けた遊牧民スキタイは、精巧な金細工で知られ、族長を大きなクルガンに葬ったとされる。", rot: 0.961 },
+    { file: "env/shudu_lake_1k.png", name: "属都湖", place: "中国・雲南省シャングリラ", fact: "属都湖は普達措国立公園の中にある高原の湖で、湖面の標高は約3,705m。富士山の山頂（3,776m）とほぼ同じ高さに、広さ約1.1㎢の湖が広がっている。", rot: 0.456 },
+    { file: "env/simons_town_rocks_1k.png", name: "サイモンズタウンの岩場", place: "南アフリカ・ケープ半島", fact: "この近くのボルダーズ・ビーチには、アフリカペンギンが暮らしている。1982年にたった2組のつがいが住み着いたのが始まりで、今では約3,000羽まで増えた。", rot: 0.991 },
+    { file: "env/snow_field_1k.png", name: "雪の野原", place: "ウクライナ", fact: "降ったばかりの雪は、日光の8〜9割ほどをはね返す。雪が白く見えるのは、細かな氷の粒がすべての色の光をまんべんなく散らすため。雪原で日焼けしやすいのもこの照り返しのせい。", rot: 0.19 },
+    { file: "env/st_peters_square_night_1k.png", name: "サン・ピエトロ広場の夜", place: "バチカン市国", fact: "広場を包む弧を描いた回廊は、彫刻家ベルニーニが1656〜1667年に造ったもの。284本の円柱が4列に並び、屋根の上には140体の聖人像が広場を見下ろしている。", rot: 0.86 },
+    { file: "env/table_mountain_1_1k.png", name: "テーブルマウンテンの頂上", place: "南アフリカ・ケープタウン", fact: "頂上が横約3kmにわたって平らな山で、最高点は約1,086m。湿った南東の風が斜面を上がって冷やされると、山頂に雲がかかる。これは「テーブルクロス」と呼ばれている。", rot: 0.001 },
+    { file: "env/tiergarten_1k.png", name: "ベルリンのティーアガルテン", place: "ドイツ・ベルリン", fact: "ベルリンの真ん中にある約210ヘクタールの公園。もとは王侯の狩り場で、17世紀の終わりに市民が楽しむ公園に変えられた。名前はドイツ語で「動物の庭」という意味。", rot: 0.727 },
+    { file: "env/ulmer_muenster_1k.png", name: "ウルム大聖堂の前", place: "ドイツ・ウルム", fact: "ウルム大聖堂の塔の高さは161.53m。1890年に完成してから100年以上、世界一高い教会の塔だったが、建設が続くバルセロナのサグラダ・ファミリアに抜かれた。", rot: 0.81 },
+    { file: "env/umhlanga_sunrise_1k.png", name: "ウムランガの朝の浜辺", place: "南アフリカ・ダーバン近郊", fact: "この海岸の沖には、インド洋から南へ向かう暖流「アガラス海流」が流れている。そのおかげで、南アフリカの東海岸は、大西洋側の西海岸よりも海水がずっと温かい。", rot: 0.65 },
+    { file: "env/autumn_hill_view_1k.png", name: "秋の丘からの眺め", place: "ポーランド南西部", fact: "紅葉の黄色は、もともと葉にあったカロテノイドの色。秋に緑のクロロフィルが分解されると、隠れていた黄色が見えてくる。赤い葉は、秋に新しく作られるアントシアニンという色素の色。", rot: 0.96 },
+    { file: "env/cannon_1k.png", name: "曇り空の海辺の丘", place: "南アフリカ・ケープ半島", fact: "曇りの日の光がやわらかいのは、雲が太陽の光をあらゆる向きに散らして、空全体が大きな照明になるため。影の輪郭がぼんやりするのもこのせい。", rot: 0.667 },
+    { file: "env/cape_hill_1k.png", name: "海を見下ろす岩山の朝", place: "南アフリカ・ケープ半島", fact: "太陽が海の水平線から昇る瞬間や沈む瞬間、上の縁がほんの一瞬緑色に光る「グリーンフラッシュ」が見えることがある。空気がプリズムのように、光を色ごとに少しずつ曲げるため。", rot: 0.961 },
+    { file: "env/citrus_orchard_road_1k.png", name: "オレンジ畑の道", place: "南アフリカ北部", fact: "オレンジの皮が橙色になるのは、夜の冷え込みで皮の緑の色素が分解されるから。一年中暑い熱帯では、熟しても皮が緑のままのオレンジも多い。", rot: 0.753 },
+    { file: "env/clarens_midday_1k.png", name: "綿雲の浮かぶ丘", place: "南アフリカ・フリーステイト州", fact: "晴れた日の綿のような積雲は、日差しで温まった地面から空気の塊が上昇し、上空で冷えて水蒸気が粒になったもの。雲の底が平らにそろうのは、どの塊もほぼ同じ高さで冷えるため。", rot: 0.08 },
+    { file: "env/drackenstein_quarry_1k.png", name: "朝露の丘", place: "ドイツ南部", fact: "晴れて風の弱い夜は、草の葉が冷え込んで周りの空気より冷たくなる。すると空気中の水蒸気が葉の表面で水滴になる。これが朝露で、日が昇ると消えていく。", rot: 0.071 },
+    { file: "env/flamingo_pan_1k.png", name: "フラミンゴの集まる湖", place: "南アフリカ中部", fact: "フラミンゴのピンク色は、餌の藻や小さなエビに含まれるカロテノイドという色素から来ている。生まれたばかりのひなは灰色っぽく、成長しながら色づいていく。", rot: 0.961 },
+    { file: "env/furstenstein_1k.png", name: "クション城の中庭", place: "ポーランド・ヴァウブジフ", fact: "クション城は、マルボルク城、ヴァヴェル城に次ぐポーランドで3番目に大きな城。ドイツ語ではフュルステンシュタイン城と呼ばれ、段々に造られた庭園でも知られる。", rot: 0.558 },
+    { file: "env/immenstadter_horn_1k.png", name: "アルゴイの山の上", place: "ドイツ・アルゴイ地方", fact: "山では、高さが100m上がるごとに気温がおよそ0.6℃下がる。標高1,000mの山の上は、ふもとより6℃ほど涼しい計算になる。", rot: 0.96 },
+    { file: "env/kiara_1_dawn_1k.png", name: "夜明け前の岩の谷", place: "南アフリカ・フリーステイト州", fact: "日の出前や日没後の薄明るい時間を「薄明」という。太陽が地平線の下6°までの間は、明かりなしでも外で作業できるほど明るく、「市民薄明」と呼ばれる。", rot: 0.994 },
+    { file: "env/kloppenheim_06_1k.png", name: "光の筋が差す岩山", place: "南アフリカ・ムプマランガ州", fact: "雲のすき間から光が筋になって差し込む現象を「薄明光線」、英語では「天使のはしご」とも呼ぶ。光の筋は本当は平行なのに、遠近法のせいで放射状に広がって見える。", rot: 0.961 },
+    { file: "env/limpopo_golf_course_1k.png", name: "池のあるゴルフ場", place: "南アフリカ・リンポポ州", fact: "水面は、真上から見るより斜めから見るほど強く光を反射する。浅い角度で見た池が鏡のように景色を映すのはこのため。磨いた玉の縁が明るく光るのも同じ理屈。", rot: 0.96 },
+    { file: "env/mealie_road_1k.png", name: "トウモロコシ畑の道", place: "南アフリカ・クワズールー・ナタール州", fact: "南アフリカではトウモロコシを「ミーリー」と呼ぶ。トウモロコシの粉をお湯で練った「パップ」は、日本のご飯のような毎日の主食。", rot: 0.514 },
+    { file: "env/noon_grass_1k.png", name: "真昼の草原", place: "南アフリカ・ヨハネスブルグ近郊", fact: "草は葉の根元近くで伸びるので、先を刈られたり食べられたりしても、また伸びてくる。枝の先で伸びる木とは違う、草が生き残るための仕組み。", rot: 0.668 },
+    { file: "env/phalzer_forest_01_1k.png", name: "プファルツの松林", place: "ドイツ・プファルツの森", fact: "松ぼっくりは、乾いた日にかさを開いて種を風に乗せ、雨の日には閉じる。かさの内側と外側で、湿気による伸び縮みの具合が違うために動く。", rot: 0.006 },
+    { file: "env/rustig_koppie_1k.png", name: "平原の小さな岩山", place: "南アフリカ北西州", fact: "南アフリカでは、平原にぽつんと盛り上がった岩がちの小山を「コピー」と呼ぶ。オランダ語系のアフリカーンス語で「小さな頭」という意味。", rot: 0.957 },
+    { file: "env/sundowner_overlook_1k.png", name: "夕日を待つ高台", place: "南アフリカ東海岸", fact: "南アフリカでは、夕日を眺めながら飲む一杯を「サンダウナー」と呼ぶ。眺めのいい高台で日暮れを待つのは、サファリ旅行でもおなじみの楽しみ。", rot: 0.96 },
+    { file: "env/symmetrical_garden_02_1k.png", name: "左右対称の庭園", place: "南アフリカ・クワズールー・ナタール州", fact: "生け垣や花壇で左右対称の幾何学模様を描く庭は「整形式庭園」と呼ばれる。17世紀フランスのヴェルサイユ宮殿の庭園が、その代表として知られる。", rot: 0.96 },
+    { file: "env/thatch_chapel_1k.png", name: "茅葺き屋根の礼拝堂", place: "南アフリカ・プレトリア近郊", fact: "茅葺き屋根は、急な勾配にすることで雨水を素早く流す。厚く重ねた茅は空気をたっぷり含むので、夏は涼しく冬は暖かい天然の断熱材になる。", rot: 0.805 },
+    { file: "env/white_cliff_top_1k.png", name: "白い岩の崖の上", place: "南アフリカ・ケープ半島", fact: "海が青く見えるのは、空を映しているからだけではない。水は赤い光をわずかずつ吸収するので、深い水ほど残った青い光が目立ち、青く見える。", rot: 0.985 },
+    { file: "env/belfast_sunset_1k.png", name: "高原の夕日", place: "南アフリカ・ムプマランガ州", fact: "地平線近くの太陽や月が大きく見えるのは目の錯覚。写真で測ると、空高くにあるときとほとんど大きさは変わらない。理由はまだはっきり分かっていない。", rot: 0.057 },
+    { file: "env/bloem_field_sunrise_1k.png", name: "朝日の草原", place: "南アフリカ・フリーステイト州", fact: "近くの都市ブルームフォンテーンの名前は、オランダ語系の言葉で「花の泉」という意味。バラがよく育つことから「バラの街」とも呼ばれている。", rot: 0.96 },
+    { file: "env/chinese_garden_1k.png", name: "シュトゥットガルトの中国庭園", place: "ドイツ・シュトゥットガルト", fact: "中国庭園によく置かれる穴だらけの奇石は「太湖石」と呼ばれる。中国の太湖の水に長い年月けずられてできた石灰岩で、形の奇妙さが美しいとされてきた。", rot: 0.961 },
+    { file: "env/cobblestone_street_night_1k.png", name: "石畳の夜道", place: "ドイツ・ロストック", fact: "石畳の道は、傷んだところの石だけを外して並べ直せるので、長く使い続けられる。すき間から雨水がしみこむので、水はけがいいのも長所。", rot: 0.764 },
+    { file: "env/crosswalk_1k.png", name: "並木道の横断歩道", place: "ウクライナ東部", fact: "横断歩道の白黒のしま模様は、遠くからでも運転する人の目に入りやすいように考えられたもの。しまうまに見立てて「ゼブラ・クロッシング」とも呼ばれる。", rot: 0.96 },
+    { file: "env/dikhololo_night_1k.png", name: "草原の夜空", place: "南アフリカ北西州", fact: "星の色は表面の温度を表している。青白い星ほど熱く、赤い星ほど温度が低い。太陽は黄色っぽい中くらいの温度の星。", rot: 0.635 },
+    { file: "env/docklands_02_1k.png", name: "ダブリンの水辺", place: "アイルランド・ダブリン", fact: "ダブリンという名前は、アイルランド語の「ドゥヴ・リン（黒い水たまり）」から来ている。昔、川の合流点にあった黒っぽい池が名前の由来とされる。", rot: 0.96 },
+    { file: "env/fish_hoek_beach_1k.png", name: "曇りの日の浜辺", place: "南アフリカ・ケープ半島", fact: "白っぽい砂浜の砂の多くは、石英という鉱物の粒や、細かく砕けた貝殻でできている。浜によって砂の色が違うのは、元になった岩や生き物が違うため。", rot: 0.402 },
+    { file: "env/gamrig_1k.png", name: "砂岩の岩山", place: "ドイツ・ザクセン・スイス", fact: "この地方の奇妙な形の岩山は砂岩でできている。大昔の海の底にたまった砂が固まった岩で、雨や凍結でけずられて、塔やテーブルのような形が生まれた。", rot: 0.958 },
+    { file: "env/golf_course_sunrise_1k.png", name: "朝のゴルフ場", place: "南アフリカ・ヨハネスブルグ近郊", fact: "ゴルフボールの表面の小さなくぼみ「ディンプル」は、空気の流れを球の後ろに沿わせて抵抗を減らす。つるつるの球より、ずっと遠くまで飛ぶ。", rot: 0.956 },
+    { file: "env/hansaplatz_1k.png", name: "ハンブルクの夜の広場", place: "ドイツ・ハンブルク", fact: "オレンジ色の街灯はナトリウムランプ。ほぼ黄色一色の光なので、照らされた物の色が見分けにくい。最近は白いLEDへの置き換えが進んでいる。", rot: 0.861 },
+    { file: "env/lakeside_1k.png", name: "湖のほとりの岩場", place: "南アフリカ・フリーステイト州", fact: "水は4℃のときにいちばん重くなる。冬の湖では冷たい水が上に残って表面から凍るので、底の方は凍らず、魚は冬を越せる。", rot: 0.96 },
+    { file: "env/misty_pines_1k.png", name: "霧の松林", place: "南アフリカ・リンポポ州", fact: "霧と雲は、空気中の小さな水の粒という点で同じもの。地面に接していれば霧、空に浮かんでいれば雲と呼び分けている。", rot: 0.936 },
+    { file: "env/portland_landing_pad_1k.png", name: "ポートランドの屋上", place: "アメリカ・オレゴン州ポートランド", fact: "ポートランドは「バラの街」の愛称で知られ、毎年初夏にはバラ祭りが開かれる。雨が多く穏やかな気候が、バラの栽培に向いているとされる。", rot: 0.051 },
+    { file: "env/rainforest_trail_1k.png", name: "森の小道", place: "南アフリカ・リンポポ州", fact: "木々が重なり合う深い森では、日の光のほとんどが上の葉にさえぎられ、地面まで届くのはごくわずかだといわれる。森の下に暗い所でも育つ植物が多いのはこのため。", rot: 0.208 },
+    { file: "env/river_alcove_1k.png", name: "川べりの木陰", place: "南アフリカ北西州", fact: "曲がりくねって流れる川では、カーブの外側は流れが速くて岸が削られ、内側は流れが遅くて砂がたまる。こうして曲がりはだんだん大きくなっていく。", rot: 0.96 },
+    { file: "env/rostock_laage_airport_1k.png", name: "空港のロビー", place: "ドイツ・ロストック近郊", fact: "飛行機の窓の角が丸いのは、四角い角には力が集中して、ひびが入りやすいため。初期のジェット旅客機の事故をきっかけに、丸い窓が当たり前になった。", rot: 0.954 },
+    { file: "env/sunny_rose_garden_1k.png", name: "晴れたバラ園", place: "南アフリカ・プレトリア近郊", fact: "バラのとげは、植物学では茎の表面が変化した突起で、枝が変化した「とげ」とは区別される。そのため、指で横から押すとぽろっと取れることが多い。", rot: 0.858 },
+    { file: "env/vignaioli_night_1k.png", name: "リグーリアの夜の広場", place: "イタリア・リグーリア州", fact: "イタリア北西部のリグーリア地方の港町には、赤や黄色にぬられた家が並ぶ。漁師が海の上から自分の家を見分けるため、という言い伝えがある。", rot: 0.613 },
+    { file: "env/whipple_creek_regional_park_04_1k.png", name: "緑のトンネル", place: "アメリカ・ワシントン州", fact: "木の幹の年輪は、春から夏に太く育った明るい部分と、秋に育ちが遅くなった濃い部分で1年分。年輪の幅で、その年の天候の良し悪しまで読み取れる。", rot: 0.682 },
+    { file: "env/amphitheatre_zanzibar_fort_1k.png", name: "ザンジバルの古い砦", place: "タンザニア・ザンジバル島", fact: "ストーンタウンの海辺に立つこの砦は、17世紀にポルトガル人が建て、のちにオマーンの人々が建て直したもの。今では中の野外劇場で、夜ごとに音楽や踊りの舞台が開かれている。", rot: 0.8 },
+    { file: "env/bergen_1k.png", name: "冬のベルゲンの森", place: "ノルウェー・ベルゲン", fact: "ベルゲンは港町で、雨の多い街として知られる。港沿いに木造の倉庫が並ぶ「ブリッゲン」は、中世にハンザ同盟の商人が拠点にした場所で、世界遺産になっている。", rot: 0.959 },
+    { file: "env/cambridge_1k.png", name: "ケンブリッジの中庭", place: "イギリス・ケンブリッジ", fact: "ケンブリッジ大学は、1209年ごろにオックスフォードを離れた学者たちが集まって始まったとされる。大学はいくつもの「カレッジ」の集まりで、それぞれが中庭を囲む建物を持つ。", rot: 0.479 },
+    { file: "env/crystal_falls_1k.png", name: "木陰の滝", place: "南アフリカ・ドラケンスバーグ", fact: "滝のそばがひんやり涼しいのは、細かい水しぶきが蒸発するときに周りの熱を奪うため。打ち水と同じ仕組み。", rot: 0.012 },
+    { file: "env/dalkey_view_1k.png", name: "ダブリン湾を望む丘", place: "アイルランド・ダブリン南部", fact: "アイルランドが一年中緑に覆われているのは、大西洋から湿った風が吹き、雨が多いため。暖流の影響で、緯度が高いわりに冬も比較的暖かい。", rot: 0.33 },
+    { file: "env/dry_cracked_lake_1k.png", name: "ひび割れた干上がった湖", place: "南アフリカ北西州", fact: "泥が乾いて縮むと、表面にひびが入る。ひびは互いにほぼ直角や120°で交わりやすく、地面は自然と多角形のタイルのような模様に分かれていく。", rot: 0.96 },
+    { file: "env/frozen_lake_1k.png", name: "凍った湖", place: "ドイツ・シュトゥットガルト近郊", fact: "水は凍ると体積がおよそ1割増えて、同じ体積の水より軽くなる。だから氷は水に浮き、湖は表面から凍っていく。", rot: 0.141 },
+    { file: "env/hamburg_canal_1k.png", name: "ハンブルクの運河の朝", place: "ドイツ・ハンブルク", fact: "ハンブルクの運河沿いに広がる倉庫街「シュパイヒャーシュタット」は世界最大の倉庫街で、1883〜1927年に造られた。建物はオークの丸太の杭の上に建っていて、2015年に世界遺産になった。", rot: 0.825 },
+    { file: "env/hay_bales_1k.png", name: "刈り入れ後の畑", place: "ポーランド南西部", fact: "干し草は、湿ったまま積んでおくと中で微生物が発酵して熱を出し、ひどいときは自然に火が出ることがある。だからよく乾かしてからまとめる。", rot: 0.96 },
+    { file: "env/lago_disola_1k.png", name: "雪のアルプスの湖畔", place: "スイス南部", fact: "降ったばかりの雪は、すき間だらけの氷の結晶が空気をたくさん含んでいて、音を吸い込む。雪の日に外がしんと静かに感じるのはこのため。", rot: 0.96 },
+    { file: "env/mutianyu_1k.png", name: "万里の長城の見張り台", place: "中国・北京近郊", fact: "慕田峪は、明の時代に築かれた万里の長城の一部。尾根に沿って見張り台が密に並び、内側からはこうしたアーチ形の窓越しに外を見張った。", rot: 0.979 },
+    { file: "env/nkuhlu_1k.png", name: "川辺の木陰", place: "南アフリカ・クルーガー国立公園", fact: "カバは日中のほとんどを水の中で過ごし、日が暮れると陸に上がって草を食べに行く。皮膚が乾きやすく、強い日差しが苦手なため。", rot: 0.244 },
+    { file: "env/orbita_1k.png", name: "天山のふもとの山道", place: "カザフスタン・アルマトイ近郊", fact: "アルマトイという名前は「リンゴの」という意味とされる。この一帯の天山山脈に自生する野生のリンゴは、世界中で栽培されているリンゴの祖先と考えられている。", rot: 0.956 },
+    { file: "env/sepulchral_chapel_rotunda_1k.png", name: "丸天井の霊廟", place: "ドイツ・シュトゥットガルト近郊", fact: "ヴュルテンベルクの丘に立つ霊廟で、ヴュルテンベルク王ヴィルヘルム1世が、若くして亡くなった王妃カタリーナのために建てたもの。丸い天井の窓から光が差し込む。", rot: 0.045 },
+    { file: "env/teufelsberg_lookout_1k.png", name: "トイフェルスベルクの廃墟", place: "ドイツ・ベルリン", fact: "この丘は、第二次世界大戦で壊れたベルリンのがれき約7,500万㎥を20年ほどかけて積み上げた人工の山。冷戦中はアメリカが頂上に大きな盗聴施設を置いていた。", rot: 0.636 },
+    { file: "env/teutonic_castle_moat_1k.png", name: "トルンの城跡の堀", place: "ポーランド・トルン", fact: "トルンはドイツ騎士団が築いた町で、城は1454年に騎士団に反旗をひるがえした町の人々に壊された。地動説で知られるコペルニクスは、1473年にこの町で生まれたとされる。", rot: 0.96 },
+    { file: "env/ushaka_sea_world_aquarium_1k.png", name: "水族館のホール", place: "南アフリカ・ダーバン", fact: "大きな水槽の透明な壁は、ガラスではなく厚いアクリル板で作られることが多い。アクリルは割れにくく、何枚も貼り合わせて継ぎ目の見えない大きな窓にできる。", rot: 0.955 },
+    { file: "env/valley_of_desolation_1k.png", name: "荒涼の谷", place: "南アフリカ・カムデブー国立公園", fact: "谷にそびえる岩の柱は、地下に入り込んだマグマがゆっくり冷えて縮み、縦に割れてできたもの。周りのやわらかい砂岩が削られて、柱だけが残った。", rot: 0.961 },
+    { file: "env/xiequ_yuan_1k.png", name: "頤和園の諧趣園", place: "中国・北京", fact: "頤和園の中にある「園の中の園」。1751年に南方を旅した乾隆帝が、無錫の寄暢園を気に入り、それにならって造らせた。池を囲んで亭や回廊が並ぶ。", rot: 0.96 },
+    { file: "env/zhengyang_gate_1k.png", name: "前門（正陽門）", place: "中国・北京", fact: "正陽門は1419年、明の時代に建てられた北京の内城の南の正門で、ふだんは「前門」と呼ばれる。高さ42mで、北京の城壁の門の中でいちばん高い。", rot: 0.16 }
+  ];
+  const EXP = new Float32Array(256); for (let e = 1; e < 256; e++) EXP[e] = Math.pow(2, e - 128) / 256;
+  let sceneIdx = -1, sceneReq = 0;
+  async function loadScene(i) {
+    const req = ++sceneReq, S = SCENES[i];
+    try {
+      const blob = await (await fetch(S.file)).blob();
+      let src;
+      try { src = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" }); }
+      catch (e) { src = await new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.src = URL.createObjectURL(blob); }); }
+      const w = src.width, h = src.height / 2, c = document.createElement("canvas"); c.width = w; c.height = h * 2;
+      const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(src, 0, 0);
+      const d = x.getImageData(0, 0, w, h * 2).data, base = new Float32Array(w * h * 3), off = w * h * 4;
+      for (let p = 0; p < w * h; p++) {
+        const f = EXP[d[off + p * 4]];
+        base[p * 3] = (d[p * 4] + 0.5) * f; base[p * 3 + 1] = (d[p * 4 + 1] + 0.5) * f; base[p * 3 + 2] = (d[p * 4 + 2] + 0.5) * f;
+      }
+      if (req !== sceneReq) return;
+      ENV = buildLevels(base, w, h); ROT = S.rot; sceneIdx = i;
+      syncScene();
+      buildBackdrop(); invalidate(true, false); scheduleSave();
+    } catch (e) { /* 読めなければスタジオ照明のまま */ }
+  }
+  function syncScene() {}
+  // 完成カード。mode "new" = 仕上げた直後(棚に飾って次の塊へ) / 棚から開いた時は閉じるだけ
+  let cardMode = "view", parked = null, parkedIt = null;
+  function openCard(it, mode) {
+    cardMode = mode; if (mode === "new") parkedIt = it;
+    $("cTitle").textContent = it.name; $("cPlace").textContent = it.place || ""; $("cFact").textContent = it.fact || "";
+    $("cStats").textContent = (it.date ? it.date + " ・ " : "") + "打撃 " + it.hits + " 回 ・ 磨いた距離 " + (it.dist / 1000).toFixed(1) + "m ・ 作業 " + fmtWork(it.work);
+    $("cClose").textContent = mode === "new" ? "棚に飾って次へ" : "閉じる";
+    const n = shelf.filter(x => x.scene === it.scene).length;
+    $("cDone").textContent = n <= 1 ? (mode === "new" ? "NEW" : "完成") : "×" + n; $("cDone").classList.toggle("isnew", mode === "new" && n <= 1);
+    // 仕上げた直後はたたんで出し、玉と映り込みを全部見せる。豆知識はボタンで開く
+    setCardMin(false); $("cMore").hidden = true;
+    $("card").hidden = false;
+    if (mode === "new") requestAnimationFrame(liftForCard);
+  }
+  function setCardMin(on) { $("card").querySelector(".cbox").classList.toggle("min", on); $("cMore").textContent = on ? "豆知識を見る" : "たたむ"; }
+  $("cMore").onclick = () => { setCardMin(!$("card").querySelector(".cbox").classList.contains("min")); if (cardMode === "new") requestAnimationFrame(liftForCard); };
+  function currentItem() {
+    const S = SCENES[sceneIdx] || {}, d = new Date();
+    return { scene: sceneIdx, name: S.name || "", place: S.place || "", fact: S.fact || "", hits: cnt.hits, dist: cnt.dist, work: cnt.work,
+      date: d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() };
+  }
+  // 仕上がった玉を小さな丸い写真にして棚へ
+  // 棚用の写真: 画面より高い解像度で玉だけを描き直して撮る(縮小で金属の映り込みがぼけないように)
+  function snapThumb() {
+    const n = 360, d0 = Math.min(W, H) / 1.45 * view.zoom, fd = Math.min(5, dpr * n / Math.max(1, d0) * 1.05);
+    try { resize(fd); renderBall(); } catch (e) {}
+    const s = sc(), [cx, cy] = toScr(0, 0), r = meanR() * s, c = document.createElement("canvas"); c.width = c.height = n;
+    const x = c.getContext("2d"); x.fillStyle = "#0a0e1c"; x.fillRect(0, 0, n, n);
+    x.imageSmoothingQuality = "high"; x.drawImage(oc, cx - r, cy - r, 2 * r, 2 * r, 0, 0, n, n);
+    let url = ""; try { url = c.toDataURL("image/jpeg", 0.85); } catch (e) {}
+    resize(); renderBall(); dirtyBall = false; invalidate(false, true);
+    return url;
+  }
+  const SHELF_KEY = "alumi-shelf-v1";
+  let shelf = [];
+  try { shelf = JSON.parse(localStorage.getItem(SHELF_KEY) || "[]") || []; } catch (e) { shelf = []; }
+  // 写真は景色ごとに最新の1枚だけ残す(かぶった玉の写真で保存容量がふくらまないように)
+  function slimShelf() { const seen = new Set(); for (let i = shelf.length - 1; i >= 0; i--) { const k = shelf[i].scene; if (!shelf[i].thumb) continue; if (seen.has(k)) delete shelf[i].thumb; else seen.add(k); } }
+  { const before = JSON.stringify(shelf).length; slimShelf(); if (JSON.stringify(shelf).length !== before) try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelf)); } catch (e) {} }
+  // 端末の空き容量が減っても、ブラウザがこのゲームのデータを勝手に消さないよう頼んでおく(対応ブラウザのみ)
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => { if (!p) navigator.storage.persist(); }); } catch (e) {}
+  function saveShelf() { try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelf)); } catch (e) { toast("棚の保存に失敗した(端末の保存容量を確認)"); } if (typeof cloudShelfPush === "function") cloudShelfPush(); }
+  function finishBall() { // 完成の瞬間: キランの後で写真を撮って棚へ入れ、カードを出す
+    if (cnt.shelved) { openCard(currentItem(), "new"); return; }
+    const it = currentItem(); it.thumb = snapThumb(); shelf.push(it); cnt.shelved = true; slimShelf(); saveShelf(); save();
+    openCard(it, "new");
+  }
+  // 木目の板(クルミ材風)を一度だけ描いて、棚の枠と仕切りに貼る
+  function makeWood() {
+    const w = 600, h = 300, c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"), im = x.createImageData(w, h), d = im.data;
+    let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const grid = (gw, gh) => { const a = new Float32Array((gw + 1) * (gh + 1)); for (let i = 0; i < a.length; i++) a[i] = rnd(); return a; };
+    const noise = (a, gw, gh, u, v) => { // 横方向は継ぎ目なく繰り返す
+      u = ((u % 1) + 1) % 1 * gw; v = Math.min(0.9999, Math.max(0, v)) * gh; const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, i2 = (i + 1) % gw;
+      const sm = t => t * t * (3 - 2 * t), A = a[j * (gw + 1) + i], B = a[j * (gw + 1) + i2], C = a[(j + 1) * (gw + 1) + i], D = a[(j + 1) * (gw + 1) + i2];
+      return (A + (B - A) * sm(fu)) * (1 - sm(fv)) + (C + (D - C) * sm(fu)) * sm(fv);
+    };
+    const n1 = grid(3, 5), n2 = grid(8, 14), n3 = grid(30, 300), n4 = grid(60, 150), n5 = grid(4, 3);
+    const lt = [142, 96, 58], dk = [48, 27, 14], mid = [100, 63, 37];
+    for (let y = 0, p = 0; y < h; y++) for (let X = 0; X < w; X++, p += 4) {
+      const u = X / w, v = y / h;
+      const warp = noise(n1, 3, 5, u, v) * 0.7 + noise(n2, 8, 14, u, v) * 0.08;
+      const ring = 0.5 + 0.5 * Math.sin((v * 11 + warp * 3) * Math.PI);
+      const band = Math.pow(ring, 5);                       // 濃い年輪の筋
+      const fiber = noise(n3, 30, 300, u, v + warp * 0.02) - 0.5;            // 細い導管の筋(横に流れる)
+      const pore = noise(n4, 60, 150, u, v + warp * 0.02) > 0.86 ? 1 : 0;  // ところどころの濃い導管
+      let t = 0.58 + 0.3 * (noise(n5, 4, 3, u + 0.37, v) - 0.5);
+      t = t * (1 - 0.62 * band) + fiber * 0.34 - pore * 0.14;
+      for (let k = 0; k < 3; k++) { const base = t > 0.5 ? mid[k] + (lt[k] - mid[k]) * (t - 0.5) * 2 : dk[k] + (mid[k] - dk[k]) * t * 2; d[p + k] = base; }
+      d[p + 3] = 255;
+    }
+    x.putImageData(im, 0, 0); return c;
+  }
+  // 箱の木枠を部材ごとに描く: 縦の部材は木目も縦。四隅は45度で継ぎ、各部材の角を面取りして光を当てる
+  let WOOD = null;
+  function paintBox() {
+    const g = $("sgrid"), gr = g.getBoundingClientRect(); if (gr.width < 10) return;
+    if (!WOOD) WOOD = makeWood();
+    const k = 2, W2 = Math.round(gr.width * k), H2 = Math.round(gr.height * k), c = document.createElement("canvas"); c.width = W2; c.height = H2; const x = c.getContext("2d");
+    const cells = [...g.children].map(e => { const r = e.getBoundingClientRect(); return [(r.left - gr.left) * k, (r.top - gr.top) * k, (r.right - gr.left) * k, (r.bottom - gr.top) * k]; });
+    if (!cells.length) return;
+    const pad = cells[0][0], xs = [...new Set(cells.map(q => Math.round(q[0])))].sort((a, b) => a - b), ys = [...new Set(cells.map(q => Math.round(q[1])))].sort((a, b) => a - b);
+    const cw = cells[0][2] - cells[0][0], ch = cells[0][3] - cells[0][1];
+    let sd = 3; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const piece = (poly, vertical, shade) => {
+      x.save(); x.beginPath(); poly.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.closePath(); x.clip();
+      const pat = x.createPattern(WOOD, "repeat"), ox = rnd() * WOOD.width, oy = rnd() * WOOD.height, m = new DOMMatrix();
+      if (vertical) m.rotateSelf(90); m.translateSelf(-ox, -oy); m.scaleSelf(1.4, 1.4);
+      pat.setTransform(m); x.fillStyle = pat; x.fillRect(0, 0, W2, H2);
+      x.restore();
+      if (shade) { x.save(); x.beginPath(); poly.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.closePath(); x.fillStyle = shade; x.fill(); x.restore(); }
+    };
+    const R = W2, B = H2, ip = pad;
+    // 外枠: 上下は横木目、左右は縦木目。四隅は斜めに継ぐ
+    piece([[0, 0], [R, 0], [R - ip, ip], [ip, ip]], false, "rgba(255,225,180,.06)");
+    piece([[0, B], [ip, B - ip], [R - ip, B - ip], [R, B]], false, "rgba(0,0,0,.18)");
+    piece([[0, 0], [ip, ip], [ip, B - ip], [0, B]], true, "rgba(255,225,180,.03)");
+    piece([[R, 0], [R, B], [R - ip, B - ip], [R - ip, ip]], true, "rgba(0,0,0,.12)");
+    const bevel = (x0, y0, x1, y1) => {
+      x.fillStyle = "rgba(255,228,185,.22)"; x.fillRect(x0, y0, x1 - x0, 1.6); x.fillRect(x0, y0, 1.6, y1 - y0);
+      x.fillStyle = "rgba(0,0,0,.32)"; x.fillRect(x0, y1 - 1.6, x1 - x0, 1.6); x.fillRect(x1 - 1.6, y0, 1.6, y1 - y0);
+    };
+    // 仕切り: 横は端から端まで、縦はその間をつなぐ
+    for (let j = 1; j < ys.length; j++) { const y0 = ys[j - 1] + ch, y1 = ys[j]; piece([[ip, y0], [R - ip, y0], [R - ip, y1], [ip, y1]], false); bevel(ip, y0, R - ip, y1); }
+    for (let j = 0; j < ys.length; j++) for (let i = 1; i < xs.length; i++) { const x0 = xs[i - 1] + cw, x1 = xs[i], y0 = ys[j], y1 = ys[j] + ch; piece([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true); bevel(x0, y0, x1, y1); }
+    // 継ぎ目の細い線
+    x.strokeStyle = "rgba(20,10,4,.55)"; x.lineWidth = 1.2; x.beginPath();
+    x.moveTo(0, 0); x.lineTo(ip, ip); x.moveTo(R, 0); x.lineTo(R - ip, ip); x.moveTo(0, B); x.lineTo(ip, B - ip); x.moveTo(R, B); x.lineTo(R - ip, B - ip);
+    for (let j = 0; j < ys.length; j++) for (let i = 1; i < xs.length; i++) { const x0 = xs[i - 1] + cw, x1 = xs[i]; if (j > 0) { x.moveTo(x0, ys[j]); x.lineTo(x1, ys[j]); } if (j < ys.length - 1) { x.moveTo(x0, ys[j] + ch); x.lineTo(x1, ys[j] + ch); } }
+    x.stroke();
+    // 面取り: 部材の上と左の角に光、下と右に影
+    bevel(0, 0, R, B);
+    // 仕上げのつや(上から光が当たる)
+    const sh = x.createLinearGradient(0, 0, 0, B); sh.addColorStop(0, "rgba(255,235,200,.10)"); sh.addColorStop(0.5, "rgba(255,235,200,0)"); sh.addColorStop(1, "rgba(0,0,0,.18)");
+    x.fillStyle = sh; x.fillRect(0, 0, R, B);
+    try { g.style.background = "url(" + c.toDataURL("image/jpeg", 0.88) + ") 0 0 / 100% 100%"; } catch (e) {}
+  }
+  // 棚は2列×3段を1ページとして、ページを切り替えて見る(新しいものが先頭)
+  const PER = 6; let shPage = 0;
+  function fitShelf() { // 3段がページ送りのボタンごと画面に収まる大きさにする
+    const sh = $("shelf"), cs = getComputedStyle(sh), aw = sh.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 10;
+    const top = $("sgrid").offsetTop, ah = sh.clientHeight - top - 64 - 16;
+    const cell = Math.max(90, Math.min((aw - 9) / 2, (ah - 12) / 3));
+    sh.style.setProperty("--sgw", Math.floor(cell * 2 + 9) + "px");
+  }
+  // 棚は景色ごとに1マス。初めて仕上げた順に左上から埋まり、同じ景色はマスの右上に「×2」と数を出す
+  function shelfGroups() {
+    const m = new Map();
+    shelf.forEach(it => { const k = it.scene != null && it.scene >= 0 ? "s" + it.scene : "n" + it.name; const g = m.get(k); if (g) { g.n++; g.last = it; if (it.thumb) g.thumb = it.thumb; } else m.set(k, { first: it, last: it, n: 1, thumb: it.thumb }); });
+    return [...m.values()];
+  }
+  function renderShelf() {
+    const g = $("sgrid"), list = shelfGroups(), slots = Math.max(list.length, SCENES.length), pages = Math.max(1, Math.ceil(slots / PER));
+    shPage = Math.min(Math.max(0, shPage), pages - 1); g.textContent = "";
+    list.slice(shPage * PER, shPage * PER + PER).forEach(gr => {
+      const it = gr.last, b = document.createElement("button"); b.type = "button"; b.className = "sitem";
+      const im = document.createElement("img"); im.alt = it.name; im.decoding = "async"; if (gr.thumb) im.src = gr.thumb;
+      const t = document.createElement("span"); t.className = "pl brass old1"; t.innerHTML = '<div class="side"></div><div class="rim"></div><div class="face"></div><i class="l"></i><i class="r"></i><b></b>'; t.querySelector("b").textContent = it.name;
+      b.setAttribute("aria-label", it.name + (gr.n > 1 ? "（" + gr.n + "個）" : ""));
+      b.append(im, t);
+      if (gr.n > 1) { const c = document.createElement("em"); c.className = "scount"; c.textContent = "×" + gr.n; b.appendChild(c); }
+      b.onclick = () => { if (!swiped) openCard(it, "view"); }; g.appendChild(b);
+    });
+    const shown = g.children.length, left = Math.min(PER, slots - shPage * PER) - shown;
+    for (let n = 0; n < PER - shown; n++) { const e = document.createElement("div"); e.className = "sslot" + (n >= left ? " none" : ""); g.appendChild(e); }
+    $("spager").hidden = pages < 2; $("spNum").textContent = (shPage + 1) + " / " + pages;
+    $("spPrev").disabled = shPage === 0; $("spNext").disabled = shPage >= pages - 1;
+    $("sempty").hidden = shelf.length > 0; $("shCount").textContent = list.length + " / " + SCENES.length;
+    fitShelf();
+  }
+  $("spPrev").onclick = () => { shPage--; renderShelf(); };
+  $("spNext").onclick = () => { shPage++; renderShelf(); };
+  // 横にスワイプしてもページを送れる
+  let swX = null, swiped = false;
+  $("sgrid").addEventListener("pointerdown", e => { swX = e.clientX; swiped = false; });
+  $("sgrid").addEventListener("pointerup", e => {
+    if (swX === null) return; const dx = e.clientX - swX; swX = null;
+    const pages = Math.max(1, Math.ceil(Math.max(shelfGroups().length, SCENES.length) / PER));
+    if (Math.abs(dx) > 50) { swiped = true; setTimeout(() => swiped = false, 0); if (dx < 0 && shPage < pages - 1) { shPage++; renderShelf(); } else if (dx > 0 && shPage > 0) { shPage--; renderShelf(); } }
+  });
+  addEventListener("resize", () => { if (!$("shelf").hidden) fitShelf(); });
+  // 抽選: 毎回ランダムで同じ景色も出るが、もう持っている景色は出にくくする(重み1/3)
+  function pickScene() {
+    const own = new Set(shelf.map(x => x.scene)), w = SCENES.map((_, i) => own.has(i) ? 1 / 3 : 1);
+    let r = Math.random() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) return i; }
+    return w.length - 1;
+  }
+
+  // 背景: 玉の向こう側に広がる景色を、ピントの外れた写真のようにぼかして敷く
+  const bgc = document.createElement("canvas"), bgx = bgc.getContext("2d");
+  let bgReady = false;
+  // 背景: 暗いスタジオ。上から差すスポットライトの筋、黒い鏡面の床、景色の色をほんの少しだけ混ぜる
+  let bgR = 0, TINT = [1, 1, 1], bgTm = 0;
+  function sceneTint() {
+    const L = ENV[ENV.length - 1]; let r = 0, g = 0, b = 0, n = 0;
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 48; x++) { sampleEnv(L, (x + 0.5) / 48, (y + 0.5) / 24); const wgt = Math.cos(((y + 0.5) / 24 - 0.5) * Math.PI); r += Math.min(er, 4) * wgt; g += Math.min(eg, 4) * wgt; b += Math.min(eb, 4) * wgt; n += wgt; }
+    r /= n; g /= n; b /= n; const m = Math.max(r, g, b, 1e-3); return [r / m, g / m, b / m];
+  }
+  function buildBackdrop() {
+    TINT = sceneTint();
+    const q = 2, bw = Math.max(2, Math.ceil(W / q)), bh = Math.max(2, Math.ceil(H / q)); bgc.width = bw; bgc.height = bh;
+    const im = bgx.createImageData(bw, bh), d = im.data, t = TINT, k = 0.16;
+    const s = sc(), [CX, CY] = toScr(0, 0); bgR = meanR() * s;
+    const cx = CX / q, cy = CY / q, r = bgR / q, hz = cy + 0.985 * r, top = -0.1 * bh, sm = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+    const base = [0.05, 0.058, 0.068], flb = [0.02, 0.022, 0.026], c30 = 30 / q;
+    for (let y = 0, p = 0; y < bh; y++) {
+      const j = y + 0.5, spread = Math.max(1, (j - top) / (cy - top) * 0.68 * r + c30), sy = sm(top, cy - 0.3 * r, j), mf = sm(hz - 1.5 / q, hz + 1.5 / q, j);
+      for (let x = 0; x < bw; x++, p += 4) {
+        const i = x + 0.5, dx = i - cx;
+        const ca = Math.abs(dx) / spread, cone = j < hz && ca < 1 ? (0.45 + 0.55 * (1 - ca) * (1 - ca)) * sm(1, 0.9, ca) * sy : 0;
+        const glow = Math.exp(-((dx / (1.5 * r)) ** 2 + ((j - (cy - 0.2 * r)) / (1.4 * r)) ** 2));
+        const pool = Math.exp(-((dx / (1.25 * r)) ** 2 + ((j - (cy + 1.02 * r)) / (0.33 * r)) ** 2));
+        const line = Math.exp(-(((j - hz) * q / 1.2) ** 2)) * Math.exp(-((dx / (2 * r)) ** 2)) * 0.18;
+        const sh = Math.min(0.95, (Math.exp(-((dx / (0.7 * r)) ** 2 + ((j - (cy + 0.97 * r)) / (0.085 * r)) ** 2)) + 0.35 * Math.exp(-((dx / (0.95 * r)) ** 2 + ((j - (cy + 0.9 * r)) / (0.25 * r)) ** 2))) * 0.85);
+        for (let c = 0; c < 3; c++) {
+          const wall = base[c] * (1 - k) + base[c] * t[c] * 2.2 * k + (0.04 * t[c] + 0.02) * glow;
+          const fl = flb[c] * (1 - k) + 0.02 * t[c] * k * 3 + ((c === 2 ? 0.17 : 0.16) + 0.06 * t[c]) * pool;
+          d[p + c] = 255 * clamp((wall * (1 - mf) + fl * mf + line) * (1 - sh), 0, 1);
+        }
+        d[p + 3] = 255;
+      }
+    }
+    bgx.putImageData(im, 0, 0); bgReady = true; initDust();
+  }
+  // 床への映り込み: 玉の画像を上下反転して、下に行くほど薄くする
+  const rfc = document.createElement("canvas"), rfx = rfc.getContext("2d");
+  function buildReflection() {
+    if (rfc.width !== W || rfc.height !== H) { rfc.width = W; rfc.height = H; }
+    const [cx, cy] = toScr(0, 0), y0 = cy + bgR * 0.985, rr = bgR;
+    rfx.setTransform(1, 0, 0, 1, 0, 0); rfx.globalCompositeOperation = "source-over"; rfx.clearRect(0, 0, W, H);
+    rfx.save(); rfx.beginPath(); rfx.rect(0, y0, W, H - y0); rfx.clip();
+    rfx.translate(0, 2 * y0); rfx.scale(1, -1); rfx.drawImage(oc, 0, 0); rfx.restore();
+    rfx.globalCompositeOperation = "destination-in";
+    const g = rfx.createLinearGradient(0, y0, 0, y0 + 0.8 * rr); g.addColorStop(0, "rgba(0,0,0,.3)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    rfx.fillStyle = g; rfx.fillRect(0, 0, W, H); rfx.globalCompositeOperation = "source-over";
+  }
+  // 光の筋の中をゆっくり舞うほこり
+  const dust = [];
+  function initDust() {
+    dust.length = 0; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let n = 0; n < 110; n++) dust.push({ y: rnd(), u: rnd() * 2 - 1, r: 0.6 + rnd() * 1.6, b: 0.25 + rnd() * 0.75, vy: (rnd() < 0.65 ? 1 : -1) * (0.012 + rnd() * 0.03), ph: rnd() * TAU, fw: 0.25 + rnd() * 0.6, tw: 0.6 + rnd() * 1.6, sw: 0.06 + rnd() * 0.12 });
+  }
+  function drawDust(now) {
+    dx.setTransform(1, 0, 0, 1, 0, 0); dx.clearRect(0, 0, dc.width, dc.height);
+    if (!dust.length || !bgReady) return;
+    if (lift.cur > 0.5) dx.translate(0, -Math.round(lift.cur));
+    const [cx, cy] = toScr(0, 0), r = bgR, hz = cy + 0.985 * r, top = -0.1 * H, ts = now / 1000;
+    dx.save(); dx.globalCompositeOperation = "lighter";
+    for (const m of dust) {
+      let yy = ((m.y + m.vy * ts) % 1 + 1) % 1; const y = yy * (hz - 10 * dpr);
+      const uu = m.u + m.sw * 0.5 * Math.sin(ts * m.fw + m.ph) + 0.02 * Math.sin(ts * m.fw * 2.3 + m.ph * 3), x = W * (0.5 + 0.5 * uu);
+      const dd = Math.hypot(x - cx, y - cy) / r; if (dd < 1.02) continue;
+      const edge = Math.min(1, (dd - 1.02) / 0.15) * Math.min(1, yy / 0.08, (1 - yy) / 0.08);
+      const a = m.b * edge * (0.65 + 0.35 * Math.sin(ts * m.tw + m.ph * 2)) * 0.2;
+      if (a <= 0.01) continue;
+      dx.fillStyle = "rgba(255,252,235," + a.toFixed(3) + ")";
+      dx.beginPath(); dx.arc(x, y, m.r * dpr, 0, TAU); dx.fill();
+    }
+    dx.restore();
+  }
+  let er = 0, eg = 0, eb = 0;
+  function sampleEnv(L, uu, vv) {
+    const m = L.m, w = L.w, h = L.h, u = uu * w - 0.5, v = vv * h - 0.5;
+    const x0 = Math.floor(u), y0 = clamp(Math.floor(v), 0, h - 2), fx = u - x0, fy = clamp(v - y0, 0, 1);
+    const xa = ((x0 % w) + w) % w, xb = (xa + 1) % w;
+    const a = (y0 * w + xa) * 3, b = (y0 * w + xb) * 3, c = a + w * 3, d = b + w * 3;
+    const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+    er = m[a] * w00 + m[b] * w10 + m[c] * w01 + m[d] * w11;
+    eg = m[a + 1] * w00 + m[b + 1] * w10 + m[c + 1] * w01 + m[d + 1] * w11;
+    eb = m[a + 2] * w00 + m[b + 2] * w10 + m[c + 2] * w01 + m[d + 2] * w11;
+  }
+  // ACES近似のトーンマップ。白飛びの手前でなめらかに肩が落ちる
+  const aces = x => clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0, 1);
+  // 線形の明るさ(0〜8)→画面の8bit値。トーンマップとガンマを表引きにまとめる
+  const TONE = new Uint8ClampedArray(4096); for (let i = 0; i < 4096; i++) TONE[i] = Math.round(255 * Math.pow(aces(i / 512), 1 / 2.2));
+  const tone = x => TONE[x >= 7.99 ? 4095 : (x * 512) | 0];
+  const P07 = new Float32Array(257); for (let i = 0; i <= 256; i++) P07[i] = Math.pow(i / 256, 0.55);
+  const F0 = [0.913, 0.922, 0.924]; // アルミの垂直入射反射率
+  const EXPO = 0.8;
+  let BW = 1, BH = 1, bloom = new Float32Array(3), bimg = null;
+  const bc = document.createElement("canvas"), bctx = bc.getContext("2d");
+
+  function sc() { return Math.min(W, H) / (2 * R0 * 1.45) * view.zoom; }
+  const toWorld = (px, py) => { const s = sc(); return [view.x + (px - W / 2) / s, view.y + (py - H / 2) / s]; };
+  const toScr = (x, y) => { const s = sc(); return [(x - view.x) * s + W / 2, (y - view.y) * s + H / 2]; };
+
+  function renderBall() {
+    dirtyBall = false;
+    const Rt = meanR(); let rmax = 0;
+    for (let i = 0; i < N; i++) { DV[i] = (R[i] - Rt) / Rt; SL[i] = (R[wi(i + 2)] - R[wi(i - 2)]) / (4 * DT * Rt); if (R[i] > rmax) rmax = R[i]; }
+    const gk = G / (2 * GS * Rt);
+    let trOn = false; for (let q = 0; q < GG; q += 7) if (TRg[q] > 0.01) { trOn = true; break; }
+    const data = img.data, s = sc(), hw = W / 2, hh = H / 2, vx = view.x, vy = view.y;
+    bloom.fill(0);
+    let k = 0;
+    for (let y = 0; y < H; y++) {
+      const wy = vy + (y - hh) / s, brow = (y >> 2) * BW;
+      for (let x = 0; x < W; x++, k += 4) {
+        const wx = vx + (x - hw) / s, d = Math.sqrt(wx * wx + wy * wy);
+        if (d > rmax + 1) { data[k + 3] = 0; continue; }
+        let th = Math.atan2(wy, wx); if (th < 0) th += TAU;
+        const fi = th / DT, i0 = fi | 0, f = fi - i0, i1 = i0 + 1 >= N ? 0 : i0 + 1;
+        const r = R[i0] * (1 - f) + R[i1] * f, edge = (r - d) * s;
+        if (edge <= -1) { data[k + 3] = 0; continue; }
+        const a = clamp(edge + 0.5, 0, 1);
+        const rho = Math.min(d / r, 0.992), w = rho * rho;
+        const dv = DV[i0] * (1 - f) + DV[i1] * f, sl = SL[i0] * (1 - f) + SL[i1] * f, fc = FC[i0] * (1 - f) + FC[i1] * f;
+        // 表面のマスから、その場所の艶・シワ・ハンマー痕を読む
+        const gu = clamp((wx * gk) + G / 2 - 0.5, 0, G - 1.001), gv = clamp((wy * gk) + G / 2 - 0.5, 0, G - 1.001), gi = gu | 0, gj = gv | 0, ga = gu - gi, gb = gv - gj;
+        const q00 = gj * G + gi, q10 = q00 + 1, q01 = q00 + G, q11 = q01 + 1, w00 = (1 - ga) * (1 - gb), w10 = ga * (1 - gb), w01 = (1 - ga) * gb, w11 = ga * gb;
+        const sh0 = SHg[q00] * w00 + SHg[q10] * w10 + SHg[q01] * w01 + SHg[q11] * w11;
+        const tr = trOn ? TRg[q00] * w00 + TRg[q10] * w10 + TRg[q01] * w01 + TRg[q11] * w11 : 0;
+        // なぞった直後は濡れたように見せる。ただし映り込みのくっきり具合はほとんど上げず(ぼけたまま)、明るさとなめらかさで濡れ感を出す
+        const sh = sh0 + (1 - sh0) * 0.32 * tr;
+        const crk = CRg[q00] * w00 + CRg[q10] * w10 + CRg[q01] * w01 + CRg[q11] * w11;
+        const hm = HMg[q00] * w00 + HMg[q10] * w10 + HMg[q01] * w01 + HMg[q11] * w11;
+        let dmx = 0, dmy = 0; const hmE = hm * (1 - 0.6 * tr);
+        if (hm > 0.003) { const tq = (clamp(((wx / Rt) / GS * 0.5 + 0.5) * DMN | 0, 0, DMN - 1) + clamp(((wy / Rt) / GS * 0.5 + 0.5) * DMN | 0, 0, DMN - 1) * DMN) * 2; dmx = DMT[tq] * hmE; dmy = DMT[tq + 1] * hmE; }
+        const cT = d > 1e-6 ? wx / d : 1, sT = d > 1e-6 ? wy / d : 0;
+        const nrad = clamp(rho + 2.5 * dv * w, 0, 0.992);
+        const ntan = clamp(-0.5 * sl * w + 0.15 * fc * w * sstep(0.55, 0.95, rho), -0.9, 0.9);
+        let nx = nrad * cT - ntan * sT, ny = nrad * sT + ntan * cT, nz = Math.sqrt(Math.max(0.0004, 1 - nrad * nrad));
+        nx += dmx * nz; ny += dmy * nz; // ハンマー痕の小さなくぼみ
+        let fRough = 0, fEdge = 0, fMatte = 0;
+        if (crk > 0.004) {
+          const tx = clamp(((wx / Rt) / FTS * 0.5 + 0.5) * FTN | 0, 0, FTN - 1), ty = clamp(((wy / Rt) / FTS * 0.5 + 0.5) * FTN | 0, 0, FTN - 1), q = (ty * FTN + tx) * FTC;
+          // 面の向きは玉の丸みとほぼ無関係にばらつく。シワが深いほど面の向きが勝つ
+          const fx = FT[q], fy = FT[q + 1], fz = Math.sqrt(Math.max(0.02, 1 - fx * fx - fy * fy)), km = 0.62 * crk;
+          const n0 = Math.hypot(nx, ny, nz); nx = nx / n0 * (1 - km) + fx * km; ny = ny / n0 * (1 - km) + fy * km; nz = nz / n0 * (1 - km) + fz * km; fRough = FT[q + 2]; fEdge = FT[q + 3]; fMatte = FT[q + 4];
+        }
+        const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+        // 反射ベクトル(視線は画面奥から手前 = +z)
+        const rx = 2 * nz * nx, ry = -2 * nz * ny, rz = 2 * nz * nz - 1;
+        const u = (Math.atan2(rx, rz) / Math.PI + 1) * 0.5 + ROT;
+        const v = 0.5 - Math.asin(clamp(ry, -1, 1)) / Math.PI;
+        // 粗さ: 艶が低いほどぼけた環境が映る
+        const g = noise[(x & 255) | ((y & 255) << 8)];
+        const lv = clamp(P07[((1 - clamp(sh, 0, 1)) * 256) | 0] * 6.2 + g * (1 - sh) * 0.3 + 1.2 * sstep(0.93, 1, rho) + crk * ((1 - fRough) * 0.8 + fMatte * 2.2), 0, LV - 1) /* 縁は映り込みが極端に圧縮されるので少しぼかしてちらつきを防ぐ */, l0 = Math.min(lv | 0, LV - 2), lf = lv - l0;
+        sampleEnv(ENV[l0], u, v); let cr = er, cg = eg, cb = eb;
+        sampleEnv(ENV[l0 + 1], u, v); cr += (er - cr) * lf; cg += (eg - cg) * lf; cb += (eb - cb) * lf;
+        // フレネル(縁ほど反射率が1へ近づく)。粗い面は縁の立ち上がりが弱い
+        const m1 = 1 - nz, m2 = m1 * m1, fr = m2 * m2 * m1 * (0.35 + 0.65 * sh);
+        // 折り目の明暗と、奥まった面の陰。くしゃくしゃほど玉の縁へ向けて暗く沈む
+        let grain = (1 + g * (1 - sh) * 0.22) * (1 + 0.5 * crk * fEdge) * (1 - crk * (0.5 * (1 - fRough) + 0.3 * w * w));
+        if (tr > 0) grain = (grain + (1 - grain) * 0.85 * tr) * (1 + 0.5 * tr); // 濡れ: ざらつきが消え、ひと回り明るく照り返す
+        cr *= (F0[0] + (1 - F0[0]) * fr) * grain * EXPO; cg *= (F0[1] + (1 - F0[1]) * fr) * grain * EXPO; cb *= (F0[2] + (1 - F0[2]) * fr) * grain * EXPO;
+        const lum = 0.2126 * cr + 0.7152 * cg + 0.0722 * cb;
+        if (lum > 2.2) { const e = (lum - 2.2) / lum * a / 16, q = (brow + (x >> 2)) * 3; bloom[q] += cr * e; bloom[q + 1] += cg * e; bloom[q + 2] += cb * e; }
+        data[k] = tone(cr); data[k + 1] = tone(cg); data[k + 2] = tone(cb);
+        data[k + 3] = a * 255;
+      }
+    }
+    octx.putImageData(img, 0, 0);
+    if (bgReady) { const nr = meanR() * sc(); if (Math.abs(nr - bgR) > bgR * 0.012) { clearTimeout(bgTm); bgTm = setTimeout(() => { buildBackdrop(); buildReflection(); invalidate(false, false); }, 400); } buildReflection(); }
+    // にじみ(ブルーム): 強い光だけを縮小バッファでぼかして重ねる
+    const tmp = new Float32Array(bloom.length);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { let r = 0, g = 0, b = 0, n = 0; for (let d = -3; d <= 3; d++) { const xx = x + d; if (xx < 0 || xx >= BW) continue; const q = (y * BW + xx) * 3; r += bloom[q]; g += bloom[q + 1]; b += bloom[q + 2]; n++; } const q = (y * BW + x) * 3; tmp[q] = r / n; tmp[q + 1] = g / n; tmp[q + 2] = b / n; }
+      for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { let r = 0, g = 0, b = 0, n = 0; for (let d = -3; d <= 3; d++) { const yy = y + d; if (yy < 0 || yy >= BH) continue; const q = (yy * BW + x) * 3; r += tmp[q]; g += tmp[q + 1]; b += tmp[q + 2]; n++; } const q = (y * BW + x) * 3; bloom[q] = r / n; bloom[q + 1] = g / n; bloom[q + 2] = b / n; }
+    }
+    const bd = bimg.data;
+    for (let i = 0, q = 0; i < BW * BH; i++, q += 3) {
+      const r = Math.min(1, bloom[q] * 0.5), g = Math.min(1, bloom[q + 1] * 0.5), b = Math.min(1, bloom[q + 2] * 0.5), m = Math.max(r, g, b);
+      bd[i * 4 + 3] = m * 255;
+      if (m > 0) { bd[i * 4] = r / m * 255; bd[i * 4 + 1] = g / m * 255; bd[i * 4 + 2] = b / m * 255; }
+    }
+    bctx.putImageData(bimg, 0, 0);
+  }
+
+  const aim = { on: false, theta: 0 };
+  const charge = { on: false, t0: 0 }, hl = { until: 0 }, hits = [], glint = { t0: -1e9, big: false };
+  const hlc = document.createElement("canvas"); hlc.width = G; hlc.height = G; const hlx = hlc.getContext("2d", { willReadFrequently: true });
+  const TOL = 0.08, CR_OK = 0.08, SH_DONE = 0.97; // 完成の基準: 縁のズレ±0.08mm以内、シワ0.08未満、艶0.97以上
+  const brushPt = { on: false, x: 0, y: 0 };
+  // 完成後は玉と背景を上へずらし、下のカードと重ならないようにする
+  const lift = { cur: 0, to: 0, t: 0 };
+  function liftForCard(el) {
+    const st = $("stage").getBoundingClientRect(), cb = (el && el.getBoundingClientRect ? el : $("card").querySelector(".cbox")).getBoundingClientRect();
+    const [, cy] = toScr(0, 0), rm = meanR() * sc(), cardTop = (cb.top - st.top) * dpr;
+    // 上のボタンの下からカードの上までの空きに、玉と映り込みの上の方が収まるように置く
+    const topY = 64 * dpr, room = cardTop - topY, want = 2.5 * rm, nc = topY + Math.max(0, (room - want) / 2) + rm;
+    lift.to = Math.max(0, cy - nc); invalidate(false, false);
+  }
+  /* 叩いた瞬間の効果: 指で隠れないよう、指より外側まで届く大きさにする
+     ①一瞬の白い閃光 ②外へ広がる二重の輪 ③放射状に飛ぶ火花の筋 ④弧を描いて落ちるアルミの小片 */
+  function drawImpact(h, t) {
+    if (!h.sp) { h.a = Math.random() * TAU; h.sp = []; for (let i = 0; i < 6; i++) h.sp.push([h.a + i * TAU / 6 + (Math.random() - 0.5) * 0.5, 0.75 + Math.random() * 0.5]);
+      h.bits = []; for (let i = 0; i < 4; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = 90 + Math.random() * 110; h.bits.push([Math.cos(a) * v, Math.sin(a) * v, Math.random() * TAU, 1.6 + Math.random() * 1.8]); } }
+    const d = dpr, e = 1 - Math.pow(1 - t, 3), x = h.x, y = h.y;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    if (t < 0.35) { const f = 1 - t / 0.35, R = (24 + 18 * e) * d, g = ctx.createRadialGradient(x, y, 0, x, y, R);
+      g.addColorStop(0, "rgba(255,245,225," + 0.3 * f + ")"); g.addColorStop(0.4, "rgba(255,210,150," + 0.12 * f + ")"); g.addColorStop(1, "rgba(255,200,140,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill(); }
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(255,226,180," + 0.6 * (1 - t) + ")"; ctx.lineWidth = (2.2 - 1.4 * t) * d;
+    ctx.beginPath(); ctx.arc(x, y, (14 + 32 * e) * d, 0, TAU); ctx.stroke();
+    if (t > 0.08) { const t2 = (t - 0.08) / 0.92, e2 = 1 - Math.pow(1 - t2, 3); ctx.strokeStyle = "rgba(255,240,215," + 0.28 * (1 - t2) + ")"; ctx.lineWidth = 1.1 * d;
+      ctx.beginPath(); ctx.arc(x, y, (11 + 22 * e2) * d, 0, TAU); ctx.stroke(); }
+    if (t < 0.6) { const f = 1 - t / 0.6; ctx.strokeStyle = "rgba(255,236,200," + 0.55 * f + ")"; ctx.lineWidth = 1.3 * d;
+      for (const [a, k] of h.sp) { const r0 = (20 + 20 * e) * d * k, r1 = r0 + (6 + 8 * f) * d * k; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.stroke(); } }
+    ctx.globalCompositeOperation = "source-over";
+    const tt = t * 0.46;
+    for (const [vx, vy, rot, sz] of h.bits) { const px = x + vx * tt * d, py = y + (vy * tt + 420 * tt * tt) * d, a = (1 - t) * 0.7;
+      ctx.save(); ctx.translate(px, py); ctx.rotate(rot + t * 9); ctx.fillStyle = "rgba(225,232,238," + a + ")"; ctx.fillRect(-sz * d, -sz * 0.45 * d, 2 * sz * d, 0.9 * sz * d); ctx.restore(); }
+    ctx.restore();
+  }
+  function drawScene() {
+    const nw = performance.now(), dt = Math.min(0.1, (nw - (lift.t || nw)) / 1000); lift.t = nw;
+    lift.cur += (lift.to - lift.cur) * Math.min(1, dt * 5); if (Math.abs(lift.to - lift.cur) < 0.5) lift.cur = lift.to;
+    if (lift.cur > 0.5) { ctx.fillStyle = "rgb(5,6,7)"; ctx.fillRect(0, 0, W, H); ctx.save(); ctx.translate(0, -Math.round(lift.cur)); drawScene0(); ctx.restore(); }
+    else drawScene0();
+  }
+  function drawScene0() {
+    if (bgReady) { ctx.imageSmoothingEnabled = true; ctx.drawImage(bgc, 0, 0, W, H); } else ctx.clearRect(0, 0, W, H);
+    const s = sc(), [cx, cy] = toScr(0, 0), rm = meanR() * s;
+    if (bgReady) ctx.drawImage(rfc, 0, 0);
+    ctx.drawImage(oc, 0, 0);
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.imageSmoothingEnabled = true; ctx.drawImage(bc, 0, 0, BW * 4, BH * 4); ctx.restore();
+    if (opt.guide) {
+      ctx.save(); ctx.setLineDash([6 * dpr, 6 * dpr]); ctx.lineWidth = dpr; ctx.strokeStyle = "rgba(231,236,239,.28)";
+      ctx.beginPath(); ctx.arc(cx, cy, rm, 0, TAU); ctx.stroke(); ctx.restore();
+    }
+    // 残りの強調表示: 今の工程で終わっていない場所を、玉の上で数秒だけ光らせる
+    const now = performance.now();
+    if (now < hl.until) {
+      const fade = Math.min(1, (hl.until - now) / 500), pulse = (0.78 + 0.22 * Math.sin(now / 120)) * fade;
+      const col = stage === 0 ? [240, 150, 60] : [143, 208, 230], hd = hlx.getImageData(0, 0, G, G), dd = hd.data;
+      for (let q = 0; q < GG; q++) { const rem = 1 - Math.min(1, PGg[q]); dd[q * 4] = col[0]; dd[q * 4 + 1] = col[1]; dd[q * 4 + 2] = col[2]; dd[q * 4 + 3] = rem > 0.01 ? 110 + 120 * rem : 0; }
+      hlx.putImageData(hd, 0, 0);
+      const Rt = meanR(), [x0, y0] = toScr(-GS * Rt, -GS * Rt), sz = 2 * GS * Rt * s;
+      ctx.save(); ctx.beginPath();
+      for (let i = 0; i <= N; i += 4) { const a = i * DT, rr = R[i % N]; const [px, py] = toScr(rr * Math.cos(a), rr * Math.sin(a)); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+      ctx.clip(); ctx.globalAlpha = pulse; ctx.imageSmoothingEnabled = true; ctx.drawImage(hlc, x0, y0, sz, sz); ctx.restore();
+      if (stage === 0) { // 縁: 形がまだ整っていない方向
+        ctx.save(); ctx.lineWidth = 6 * dpr;
+        for (let i = 0; i < N; i += 3) { const rem = 1 - Math.min(1, RH[i] / NEED); if (rem < 0.02) continue;
+          ctx.strokeStyle = "rgba(240,150,60," + (0.3 + 0.7 * rem) * pulse + ")"; ctx.beginPath(); ctx.arc(cx, cy, R[i] * s + 8 * dpr, i * DT, (i + 3) * DT + 0.002); ctx.stroke(); }
+        ctx.restore();
+      }
+    }
+    // 工程完了の「キラン」: 斜めの光の帯が玉の上を走り、左上に星がきらめく
+    const gt = (now - glint.t0) / GLINT_MS;
+    if (gt >= 0 && gt < 1) {
+      ctx.save(); ctx.beginPath();
+      for (let i = 0; i <= N; i += 4) { const a = i * DT, rr = R[i % N]; const [px, py] = toScr(rr * Math.cos(a), rr * Math.sin(a)); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+      ctx.clip(); ctx.globalCompositeOperation = "lighter";
+      const sweep = Math.min(1, gt / 0.6), bx = cx + (sweep * 2.6 - 1.3) * rm, bw = rm * 0.35;
+      const lg = ctx.createLinearGradient(bx - bw, cy - bw * 0.6, bx + bw, cy + bw * 0.6);
+      const ga = (1 - Math.max(0, gt - 0.6) / 0.4) * (glint.big ? 0.75 : 0.55);
+      lg.addColorStop(0, "rgba(255,255,255,0)"); lg.addColorStop(0.5, "rgba(255,255,255," + ga + ")"); lg.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = lg; ctx.fillRect(cx - rm * 1.3, cy - rm * 1.3, rm * 2.6, rm * 2.6); ctx.restore();
+      // 星
+      const st = clamp((gt - 0.25) / 0.75, 0, 1), sa = Math.sin(st * Math.PI), sx = cx - rm * 0.42, sy = cy - rm * 0.5, sl = (glint.big ? 0.75 : 0.5) * rm * sa;
+      if (sa > 0) {
+        ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.translate(sx, sy); ctx.rotate(st * 0.6);
+        const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, sl * 0.35); sg.addColorStop(0, "rgba(255,255,255," + sa + ")"); sg.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, sl * 0.35, 0, TAU); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255," + sa * 0.95 + ")";
+        for (let k = 0; k < 4; k++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(0, -sl * 0.05); ctx.lineTo(sl, 0); ctx.lineTo(0, sl * 0.05); ctx.fill(); }
+        ctx.restore();
+      }
+    }
+    // 叩いた所に広がる輪
+    for (let k = hits.length - 1; k >= 0; k--) {
+      const h = hits[k], t = (now - h.t) / (h.dust ? 500 : 460); if (t >= 1) { hits.splice(k, 1); continue; }
+      if (h.dust) { ctx.fillStyle = "rgba(220,230,240," + (1 - t) * 0.7 + ")"; ctx.beginPath(); ctx.arc(h.x + h.dx * t * dpr, h.y + h.dy * t * dpr, 1.4 * dpr, 0, TAU); ctx.fill(); continue; } // 削りかす
+      drawImpact(h, t);
+    }
+    if (brushPt.on) {
+      ctx.save(); ctx.strokeStyle = "#8fd0e6"; ctx.globalAlpha = .7; ctx.lineWidth = 1.5 * dpr;
+      ctx.beginPath(); ctx.arc(brushPt.x, brushPt.y, Math.max(opt.head * s, 4 * dpr), 0, TAU); ctx.stroke(); ctx.restore();
+    }
+  }
+  let dpr = 1;
+  let trLast = 0, trAny = false;
+  function frame() { raf = 0; const now0 = performance.now();
+    { const now = performance.now(), dtt = Math.min(0.1, (now - (trLast || now)) / 1000); trLast = now; let any = false;
+      if (dtt > 0) { const k = Math.exp(-dtt / 0.45); for (let q = 0; q < GG; q++) if (TRg[q] > 0.003) { TRg[q] *= k; any = true; } else TRg[q] = 0; }
+      if (any) dirtyBall = true; trAny = any; } if (dirtyBall && now0 - lastRB < 32) { raf = requestAnimationFrame(frame); return; } if (dirtyBall) { lastRB = now0; renderBall(); } drawScene(); if (dirtyUI) updateUI(); if (lift.cur !== lift.to || trAny || hits.length || performance.now() < hl.until || performance.now() - glint.t0 < GLINT_MS) raf = requestAnimationFrame(frame); }
+  let dustLast = 0, glitTm = 0, lastInput = performance.now(), lastRB = 0;
+  function dustTick(now) { dustRaf = 0; if (document.hidden || !$("shelf").hidden || now - lastInput > 40000) return; dustRaf = requestAnimationFrame(dustTick); if (now - dustLast < 50) return; dustLast = now; drawDust(now); }
+  // 埃は1秒に20回だけ動かし、40秒触らなければ止めて休む。触ればまた動き出す
+  let dustRaf = requestAnimationFrame(dustTick);
+  const wakeDust = () => { lastInput = performance.now(); if (!dustRaf) dustRaf = requestAnimationFrame(dustTick); };
+  document.addEventListener("pointerdown", wakeDust, { capture: true }); document.addEventListener("pointermove", wakeDust, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) wakeDust(); });
+  function invalidate(ball, ui) { if (ball) dirtyBall = true; if (ui) dirtyUI = true; if (!raf) raf = requestAnimationFrame(frame); }
+
+  function resize(fd) { // fd: 写真用に一時的に解像度を上げる(画面のキャンバスはそのまま)
+    if (typeof fd !== "number") fd = 0;
+    const rc = $("stage").getBoundingClientRect(); if (rc.width < 10 || rc.height < 10) return;
+    dpr = fd || Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(420000 / (rc.width * rc.height)));
+    W = Math.max(2, Math.round(rc.width * dpr)); H = Math.max(2, Math.round(rc.height * dpr));
+    if (!fd && (cv.width !== W || cv.height !== H)) { cv.width = W; cv.height = H; dc.width = W; dc.height = H; }
+    oc.width = W; oc.height = H; img = octx.createImageData(W, H);
+    if (ENV.length && !fd) buildBackdrop();
+    BW = Math.ceil(W / 4); BH = Math.ceil(H / 4); bc.width = BW; bc.height = BH; bloom = new Float32Array(BW * BH * 3); bimg = bctx.createImageData(BW, BH);
+    invalidate(true, false);
+  }
+
+  /* ---------- UI ---------- */
+  const TIERS = [[15, "くすみ"], [40, "梨地"], [65, "半光沢"], [88, "光沢"], [97, "ほぼ鏡面"], [101, "鏡面"]];
+  function fmtWork(ms) { const m = Math.floor(ms / 60000); return m >= 60 ? Math.floor(m / 60) + "時間" + (m % 60) + "分" : m + "分"; }
+  let stageP = 0;
+  function stats() { return { w: weightG() }; }
+  function updateUI() {
+    dirtyUI = false;
+    stageP = stage >= STAGES.length ? 1 : stageProgress();
+    if (stage < STAGES.length && stageP >= 1 && !pending) { // 工程完了 → 完了画面を出し、ボタンで次へ
+      pending = true; finishStage(); celebrate(stage === STAGES.length - 1);
+      if (stage === STAGES.length - 1) { startStage(STAGES.length); pending = false; stageP = 1; if (!cnt.done && sceneIdx >= 0) { cnt.done = true; setTimeout(finishBall, GLINT_MS + 250); } }
+      else setTimeout(showStageDone, GLINT_MS + 250); // キランを見せ終えてから表示
+      setStageUI();
+    }
+    const total = stage >= STAGES.length ? 100 : Math.min(99.99, 100 * (stage + stageP) / STAGES.length);
+    $("gPct").textContent = total >= 100 ? "100.00" : (Math.floor(total * 100) / 100).toFixed(2);
+    $("gBar").dataset.st = Math.min(stage, 2); const fill = $("gFill"); if (fill.style.width !== total + "%") { $("gBar").classList.add("live"); clearTimeout(glitTm); glitTm = setTimeout(() => $("gBar").classList.remove("live"), 4000); } fill.style.width = total + "%"; fill.style.backgroundSize = (100 * 100 / Math.max(total, 0.01)) + "% 100%";
+    if (stage === 1) { const tr = shineTier(); if (lastTier && tr !== lastTier) toast("「" + tr + "」になった"); lastTier = tr; }
+    scheduleSave();
+  }
+  function showStageDone() {
+    $("sdTitle").textContent = STAGES[stage] + " 100%";
+    $("sdStats").textContent = "ここまで 打撃 " + cnt.hits + " 回 ・ 磨いた距離 " + (cnt.dist / 1000).toFixed(1) + "m ・ " + fmtWork(cnt.work);
+    $("sdNext").textContent = "次の工程へ：" + STAGES[stage + 1];
+    $("sdone").hidden = false; requestAnimationFrame(() => liftForCard($("sdone").querySelector(".sbox")));
+  }
+  // 磨きの段階名(表面全体の艶の平均から)
+  function shineTier() { let a = 0; for (let q = 0; q < GG; q++) if (CNT[q]) a += SHg[q]; a = 100 * a / NIN; return TIERS.find(x => a < x[0])[1]; }
+  let lastTier = "";
+  function setStageUI() {
+    $("hint").textContent = stage === 0 ? "玉をタップして叩く。同じ所を何度も。縁の近くを叩くと形が丸く整う。"
+      : stage >= STAGES.length ? "完成。" : "玉の上をなぞって磨く。梨地→半光沢→光沢→鏡面と、少しずつ景色が見えてくる。";
+    $("hint").hidden = true; // 操作説明の文字は出さない(公開する時は、しばらく触らないと手のアイコンで誘導する予定)
+  }
+  let toastT = 0;
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2200); }
+
+  /* ---------- 保存(任意) ---------- */
+  let saveT = 0;
+  function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(save, 1200); }
+  // 保存: 玉の形と表面のマス。v1(角度ごとの旧形式)は読み込まず、新しい塊から始める
+  const SKEY = "alumi-tama-v4";
+  let savedScene = -1;
+  // 進み具合のひとかたまり。マスの値は 0〜1 を 16bit に詰めて送る(サーバーの1件 256KB に収まる大きさ)
+  const G16 = ["SHg", "CRg", "PGg", "S0g", "HMg", "C0g"], GRIDS = { SHg, CRg, PGg, S0g, HMg, C0g };
+  function packGrids() { const u = new Uint16Array(G16.length * GG); G16.forEach((k, j) => { const g = GRIDS[k]; for (let q = 0; q < GG; q++) u[j * GG + q] = Math.round(clamp(g[q], 0, 1) * 65535); });
+    let bin = ""; const b8 = new Uint8Array(u.buffer); for (let i = 0; i < b8.length; i += 32768) bin += String.fromCharCode.apply(null, b8.subarray(i, i + 32768)); return btoa(bin); }
+  function unpackGrids(s64) { const bin = atob(s64), b8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b8[i] = bin.charCodeAt(i);
+    const u = new Uint16Array(b8.buffer); if (u.length !== G16.length * GG) return false; G16.forEach((k, j) => { const g = GRIDS[k]; for (let q = 0; q < GG; q++) g[q] = u[j * GG + q] / 65535; }); return true; }
+  let savedAt = 0, dirtySince = 0;
+  function snapshot() { const r = (a, n) => Array.from(a, v => +v.toFixed(n));
+    return { v: 2, t: savedAt, R: r(R, 4), D0: r(D0, 4), RH: r(RH, 3), g: packGrids(), pending, stage, scene: sceneIdx,
+      cnt: { hits: cnt.hits, dist: cnt.dist, work: cnt.work, done: !!cnt.done, shelved: !!cnt.shelved } }; }
+  function applySnap(d) {
+    if (!d || !d.R || d.R.length !== N) return false;
+    if (d.v === 2) { if (!unpackGrids(d.g)) return false; }
+    else { if (!d.SHg || d.SHg.length !== GG) return false; SHg.set(d.SHg); CRg.set(d.CRg); PGg.set(d.PGg); S0g.set(d.S0g); HMg.set(d.HMg); if (d.C0g) C0g.set(d.C0g); }
+    R.set(d.R); D0.set(d.D0); RH.set(d.RH); pending = !!d.pending;
+    stage = clamp(d.stage | 0, 0, STAGES.length); opt.grit = clamp(stage - 1, 0, GRITS.length - 1);
+    savedScene = d.scene != null ? d.scene : -1; savedAt = d.t || 0;
+    cnt = Object.assign({ hits: 0, adds: 0, dist: 0, work: 0, last: 0 }, d.cnt); return true;
+  }
+  let importing = false;
+  function save() {
+    if (importing) return; // 読み込んだデータで再起動する間は、古い状態で上書きしない
+    savedAt = Date.now(); if (!dirtySince) dirtySince = savedAt;
+    try { localStorage.setItem(SKEY, JSON.stringify(snapshot())); } catch (e) {}
+    cloudSoon();
+  }
+  function load() { try { return applySnap(JSON.parse(localStorage.getItem(SKEY) || "null")); } catch (e) { return false; } }
+
+  /* ---------- サーバー保存 ----------
+     端末のブラウザの保存は、アプリの都合で消えることがある。ログインしている人は、
+     進み具合と棚をこのゲーム専用の自分だけの場所(data/users/<id>/、作った人にも見えない)にも保存し、
+     起動時に新しい方を使う。ログインしていない人(リンク共有の訪問者)は端末だけに保存する */
+  let DB = null, UID = null, cloudBusy = false, cloudTm = 0, cloudWant = false;
+  const cloudDoc = k => DB.doc("data/users/" + UID + "/" + k);
+  // 触っている間も最長15秒ごとに1回だけ送る。画面を離れるときはすぐ送る
+  function cloudSoon(now) { if (!DB) return; cloudWant = true; if (now) { clearTimeout(cloudTm); cloudTm = 0; cloudPush(); } else if (!cloudTm) cloudTm = setTimeout(() => { cloudTm = 0; cloudPush(); }, 15000); }
+  async function cloudPush() {
+    if (!DB || cloudBusy || !cloudWant) return; cloudBusy = true; cloudWant = false;
+    try { await cloudDoc("save").set(snapshot()); dirtySince = 0; }
+    catch (e) { if (e && e.code === "unavailable") cloudWant = true; }
+    cloudBusy = false; if (cloudWant) cloudSoon();
+  }
+  function cloudShelfPush() { if (!DB) return;
+    const list = shelf.map(it => { const o = Object.assign({}, it); delete o.thumb; return o; });
+    cloudDoc("shelf").set({ t: Date.now(), list }).catch(() => {});
+    shelf.forEach(it => { if (it.thumb && !it.tc) { const k = "s" + it.scene; it.tc = 1; smallThumb(it.thumb).then(u => u && cloudDoc("thumbs").collection("one").doc(k).set({ u }).catch(() => {})); } });
+  }
+  function smallThumb(url) { return new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 200;
+    c.getContext("2d").drawImage(im, 0, 0, 200, 200); try { ok(c.toDataURL("image/jpeg", 0.82)); } catch (e) { ok(""); } }; im.onerror = () => ok(""); im.src = url; }); }
+  async function cloudStart() {
+    try {
+      const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]); if (!db || !user) return;
+      const id = await user.id(); if (!id) return; DB = db; UID = id;
+      const [sv, sh] = await Promise.all([cloudDoc("save").get(), cloudDoc("shelf").get()]);
+      // 棚: 数の多い方を正とする(棚は増える一方なので)
+      const cl = sh.exists ? (sh.data().list || []) : [];
+      if (cl.length > shelf.length) {
+        const thumbs = {}; shelf.forEach(it => { if (it.thumb) thumbs[it.scene] = it.thumb; });
+        shelf = cl.map(it => Object.assign({}, it, thumbs[it.scene] ? { thumb: thumbs[it.scene] } : {})); slimShelf(); saveShelf();
+        const need = [...new Set(shelf.filter(it => !it.thumb).map(it => it.scene))];
+        for (const sc of need) { const d = await cloudDoc("thumbs").collection("one").doc("s" + sc).get().catch(() => null);
+          if (d && d.exists) { const last = shelf.filter(x => x.scene === sc).pop(); if (last) { last.thumb = d.data().u; last.tc = 1; } } }
+        saveShelf(); if (!$("shelf").hidden) renderShelf();
+      } else if (shelf.length > cl.length) cloudShelfPush();
+      // 玉: サーバーの方が新しければ差し替える
+      const d = sv.exists ? sv.data() : null;
+      if (d && (d.t || 0) > savedAt + 2000) {
+        if (applySnap(d)) { try { localStorage.setItem(SKEY, JSON.stringify(d)); } catch (e) {}
+          $("sdone").hidden = true; $("card").hidden = true; lastTier = ""; setStageUI(); if (pending) showStageDone();
+          invalidate(true, true); if (savedScene >= 0 && savedScene < SCENES.length) loadScene(savedScene);
+          if (stage >= STAGES.length && cnt.done) setTimeout(() => openCard(currentItem(), "new"), 600);
+          toast("保存しておいた続きから再開した"); }
+      } else if (!d || savedAt > (d.t || 0) + 2000) cloudSoon(true);
+    } catch (e) { DB = null; }
+  }
+  addEventListener("pagehide", () => { save(); cloudSoon(true); });
+
+  /* ---------- 音 ---------- */
+  let master = null;
+  let AC = null, OUT = null, pg = null, bp = null, gbp = null, grit = null, clickBuf = null;
+  function initAudio() {
+    if (AC) return;
+    try {
+      const ACx = window.AudioContext || window.webkitAudioContext; try { AC = new ACx({ latencyHint: "interactive" }); } catch (e2) { AC = new ACx(); }
+      // 全部の音をまとめて軽くリミッターをかけ、連打で重なっても割れないようにする
+      OUT = AC.createDynamicsCompressor(); OUT.threshold.value = -12; OUT.knee.value = 8; OUT.ratio.value = 10; OUT.attack.value = 0.002; OUT.release.value = 0.12;
+      master = AC.createGain(); master.gain.value = 0.9 * opt.vol; OUT.connect(master); master.connect(AC.destination);
+      clickBuf = AC.createBuffer(1, Math.floor(AC.sampleRate * 0.012), AC.sampleRate);
+      { const e = clickBuf.getChannelData(0); for (let i = 0; i < e.length; i++) e[i] = (Math.random() * 2 - 1) * Math.exp(-i / (AC.sampleRate * 0.0012)); }
+      const buf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+      // 磨く音は2本立て: なめらかな「シャー」と、ざらつきの「ガサガサ」。艶が上がるほどガサガサが消えて、シャーが高く細くなる
+      bp = AC.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 2200; bp.Q.value = 0.6;
+      pg = AC.createGain(); pg.gain.value = 0; src.connect(bp); bp.connect(pg); pg.connect(OUT);
+      gbp = AC.createBiquadFilter(); gbp.type = "bandpass"; gbp.frequency.value = 900; gbp.Q.value = 1.1;
+      grit = AC.createGain(); grit.gain.value = 0; src.connect(gbp); gbp.connect(grit); grit.connect(OUT); src.start();
+    } catch (e) { AC = null; }
+  }
+  /* 叩く音(音テストのB): 短い衝撃で金属固有の響き(倍音が整数倍に並ばない)を鳴らす。
+     叩く場所が潰れていないほど金属の響きは消え、ホイルの「パリパリ」と鈍い「ボフッ」になる */
+  const MODES = [1, 1.59, 2.14, 2.83, 3.51, 4.27];
+  function noiseHit(buf, t, rate, type, freq, q, gain) {
+    const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+    s.buffer = buf; s.playbackRate.value = rate; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = gain;
+    s.connect(f); f.connect(g); g.connect(OUT); s.start(t);
+  }
+  function crumple(t, amt) {
+    const sr = AC.sampleRate, len = Math.floor(sr * (0.07 + 0.06 * amt)), buf = AC.createBuffer(1, len, sr), d = buf.getChannelData(0);
+    const events = Math.round(18 + 40 * amt);
+    for (let e = 0; e < events; e++) {
+      const at = Math.floor(Math.pow(Math.random(), 2.2) * len * 0.95), a = (0.3 + Math.random() * 0.7) * Math.pow(1 - at / len, 1.5), w = 10 + Math.floor(Math.random() * 40);
+      let prev = 0;
+      for (let i = 0; i < w * 4 && at + i < len; i++) { const n = Math.random() * 2 - 1; prev = prev * 0.5 + n * 0.5; d[at + i] += prev * a * Math.exp(-i / w) * Math.min(1, i / 3); }
+    }
+    for (let i = 0; i < Math.min(len, sr * 0.035); i++) d[i] += (Math.random() * 2 - 1) * 0.2 * amt * Math.exp(-i / (sr * 0.008)) * Math.min(1, i / 40);
+    let pk = 0; for (let i = 0; i < len; i++) pk = Math.max(pk, Math.abs(d[i]));
+    const s = AC.createBufferSource(), hp = AC.createBiquadFilter(), lp = AC.createBiquadFilter(), g = AC.createGain();
+    s.buffer = buf; hp.type = "highpass"; hp.frequency.value = 350; lp.type = "lowpass"; lp.frequency.value = 6500; g.gain.value = 0.22 * amt / Math.max(pk, 0.2);
+    s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(OUT); s.start(t);
+  }
+  /* 叩く音(音テストのD): なめらかな山形の力で叩き、柔らかい所ほど接触が長くこもる。
+     くしゃくしゃの所は乾いた「パリパリ」(小さい粒が多く大きい粒はまれ)、締まるほど短い金属の響きが出る */
+  function pulseBuf(ms) {
+    const sr = AC.sampleRate, n = Math.max(2, Math.round(sr * ms / 1000)), b = AC.createBuffer(1, n + 8, sr), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.sin(Math.PI * i / n);
+    return b;
+  }
+  function modeRing(exc, t, f, tau, gain) {
+    // 共振フィルタで鳴らす。Q = π f τ で、響きの長さ τ(秒)の固有音になる
+    const s = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain();
+    s.buffer = exc; bp.type = "bandpass"; bp.frequency.value = f; bp.Q.value = Math.min(400, Math.PI * f * tau); g.gain.value = gain;
+    s.connect(bp); bp.connect(g); g.connect(OUT); s.start(t);
+  }
+  function crinkleD(t, amt) {
+    const sr = AC.sampleRate, len = Math.floor(sr * (0.05 + 0.07 * amt)), b = AC.createBuffer(1, len, sr), d = b.getChannelData(0);
+    const n = Math.round(30 + 90 * amt);
+    for (let e = 0; e < n; e++) {
+      const at = Math.floor(Math.pow(Math.random(), 1.8) * (len - 400));
+      const a = Math.pow(10, -2.5 * Math.random()) * (1 - 0.6 * at / len); // 小さい粒が多く、大きい粒はまれ
+      // 1粒はごく短い乾いた破裂(0.05〜0.4ms の雑音)。音程を持たせると水滴のように聞こえるので持たせない
+      const w = Math.max(2, Math.round(sr * (0.00005 + Math.pow(Math.random(), 2) * 0.00035)));
+      for (let i = 0; i < w * 3 && at + i < len; i++) d[at + i] += a * (Math.random() * 2 - 1) * Math.exp(-i / w);
+    }
+    let pk = 0; for (let i = 0; i < len; i++) pk = Math.max(pk, Math.abs(d[i]));
+    const s = AC.createBufferSource(), g = AC.createGain(), hp = AC.createBiquadFilter();
+    // 紙やホイルの乾いた音は高めの帯域が主役。低い成分は切る
+    const pe = AC.createBiquadFilter(); pe.type = "peaking"; pe.frequency.value = 5000; pe.Q.value = 0.7; pe.gain.value = 4;
+    s.buffer = b; hp.type = "highpass"; hp.frequency.value = 1600; g.gain.value = 0.2 * amt / Math.max(pk, 0.05);
+    s.connect(hp); hp.connect(pe); pe.connect(g); g.connect(OUT); s.start(t);
+  }
+  const PULSES = [];
+  function hammerD(k) {
+    const t = AC.currentTime, solid = sstep(0.1, 1, k);
+    // 接触時間: 柔らかいほど長い(こもる)
+    const ki = Math.round((1 - k) * 20), exc = PULSES[ki] || (PULSES[ki] = pulseBuf(1.1 + 2.6 * ki / 20));
+    // 鈍い「ポスッ」: 山形の力そのものを低めに通した音。柔らかいほど大きい
+    { const s = AC.createBufferSource(), lp = AC.createBiquadFilter(), g = AC.createGain();
+      s.buffer = exc; lp.type = "lowpass"; lp.frequency.value = 1400 + 1800 * k; lp.Q.value = 0.5; g.gain.value = 0.28 + 0.12 * k; // 柔らかいうちの低い「ボテッ」は控えめに(大きいと水っぽい)。締まると硬い当たりとして強まる
+      s.connect(lp); lp.connect(g); g.connect(OUT); s.start(t); }
+    // 金属の響き(締まるほど出る)。高い成分ほど早く消える
+    const f0 = (900 + 700 * k) * (1 + (Math.random() - 0.5) * 0.05), tau0 = 0.015 + 0.11 * solid * solid;
+    if (solid > 0.02) MODES.forEach((m, i) => { const f = f0 * m; if (f > 9500) return; modeRing(exc, t, f, tau0 / Math.pow(m, 0.9), 0.5 * solid / (1 + 0.8 * i)); });
+    // くしゃくしゃの粒
+    const cr = Math.pow(1 - k, 1.1); if (cr > 0.02) crinkleD(t + 0.0008, cr);
+  }
+  function tap(k) { if (!AC || !opt.sound) return; hammerD(clamp(k, 0, 1)); }
+  function ping(p) {
+    if (!AC || !opt.sound) return;
+    const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+    o.type = "sine"; o.frequency.value = 2100 + Math.random() * 500 - p * 45;
+    g.gain.setValueAtTime(0.04 + 0.012 * p, t); g.gain.exponentialRampToValueAtTime(0.0004, t + 0.28);
+    o.connect(g); g.connect(OUT); o.start(t); o.stop(t + 0.3);
+  }
+  // 工程完了の音(キラン): 高い音が3つ駆け上がる。完成時は少し長く
+  function chime(big) {
+    if (!AC || !opt.sound) return;
+    const t = AC.currentTime, notes = big ? [1568, 2093, 2637, 3136] : [1760, 2349, 3136];
+    notes.forEach((f, i) => {
+      const o = AC.createOscillator(), g = AC.createGain(), at = t + i * 0.07;
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.06, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0003, at + (big ? 0.9 : 0.5));
+      o.connect(g); g.connect(OUT); o.start(at); o.stop(at + 1);
+    });
+  }
+  const GLINT_MS = 900;
+  function celebrate(big) {
+    glint.t0 = performance.now(); glint.big = big; chime(big);
+    try { if (navigator.vibrate) navigator.vibrate(big ? [40, 60, 40, 60, 90] : [35, 45, 50]); } catch (e) {} // 対応端末だけ短く震える
+    invalidate(false, false);
+  }
+  let scrubT = 0;
+  function scrub(v, sh = 0.5) {
+    if (!AC || !pg) return;
+    const t = AC.currentTime, on = opt.sound ? 1 : 0, r = clamp((1 - sh) / 0.65, 0, 1); // r: ざらつき(1=梨地, 0=鏡面)
+    pg.gain.setTargetAtTime(on * clamp(v, 0, 0.05) * (0.55 + 0.45 * (1 - r)), t, 0.04);
+    bp.frequency.setTargetAtTime(1700 + 2300 * (1 - r), t, 0.08); bp.Q.setTargetAtTime(0.6 + 0.5 * (1 - r), t, 0.08); // 帯域を狭めすぎると笛のように鳴る
+    const gv = on * clamp(v, 0, 0.05) * r * (0.6 + 1.4 * Math.random()) * 1.6; // ガサガサ: 粒が引っかかるように強弱がつく
+    grit.gain.cancelScheduledValues(t); grit.gain.setValueAtTime(grit.gain.value, t); grit.gain.linearRampToValueAtTime(v > 0 ? gv : 0, t + 0.02);
+    gbp.frequency.setValueAtTime(700 + 600 * Math.random(), t);
+    clearTimeout(scrubT); if (v > 0) scrubT = setTimeout(() => scrub(0, sh), 120);
+  }
+
+  /* ---------- 入力 ---------- */
+  const ptrs = new Map();
+  let op = null, last = null;
+  const local = ev => { const rc = cv.getBoundingClientRect(), k = W / rc.width; return [(ev.clientX - rc.left) * k, (ev.clientY - rc.top) * k, k]; };
+  cv.addEventListener("pointerdown", ev => {
+    ev.preventDefault(); initAudio(); if (AC && AC.state === "suspended") AC.resume();
+    const [x, y] = local(ev);
+    if (stage === 0 && stage < STAGES.length && !pending) { // 音を最初に鳴らす(重い処理の後だと遅れて聞こえる)
+      const [wx, wy] = toWorld(x, y); if (onBall(wx, wy)) tap(pgAt(wx, wy));
+    }
+    cv.setPointerCapture(ev.pointerId);
+    ptrs.set(ev.pointerId, { x, y }); $("hint").classList.add("off");
+    if (stage >= STAGES.length || pending) return;
+    if (stage === 0) { // 叩く: 指を置くたびに1発(2本指で交互に叩いてもよい)
+      const [wx, wy] = toWorld(x, y);
+      if (hammerAt(wx, wy)) { cnt.hits++; touchWork(); hits.push({ x, y, t: performance.now() }); invalidate(true, true); }
+      return;
+    }
+    if (ptrs.size >= 2) return;
+    op = "polish"; last = toWorld(x, y); brushPt.on = true; brushPt.x = x; brushPt.y = y; invalidate(false, false);
+  });
+  cv.addEventListener("pointermove", ev => {
+    if (!ptrs.has(ev.pointerId)) return;
+    const [x, y] = local(ev); ptrs.set(ev.pointerId, { x, y });
+    if (op !== "polish") return;
+    const now = toWorld(x, y), dist = Math.hypot(now[0] - last[0], now[1] - last[1]);
+    brushPt.x = x; brushPt.y = y;
+    if (dist > 0.01) {
+      const step = 0.11 * meanR() * 0.5, steps = Math.max(1, Math.ceil(dist / step));
+      for (let i = 1; i <= steps; i++) { const t = i / steps; cnt.dist += polishAt(last[0] + (now[0] - last[0]) * t, last[1] + (now[1] - last[1]) * t, dist / steps); }
+      last = now; touchWork(); scrub(dist * 0.012, shAt(now[0], now[1])); if (Math.random() < 0.5) hits.push({ x, y, t: performance.now(), dust: true, dx: (Math.random() - 0.5) * 30, dy: (Math.random() - 0.5) * 30 }); invalidate(true, true);
+    } else invalidate(false, false);
+  });
+  function endPtr(ev) {
+    if (!ptrs.has(ev.pointerId)) return;
+    ptrs.delete(ev.pointerId);
+    if (ptrs.size === 0) { op = null; brushPt.on = false; scrub(0); invalidate(false, true); }
+  }
+  cv.addEventListener("pointerup", endPtr);
+  cv.addEventListener("pointercancel", endPtr);
+
+  // 残りを見る
+  $("bShow").onclick = () => {
+    if (stage >= STAGES.length || pending) return;
+    hl.until = performance.now() + 2800; invalidate(false, false);
+    const pct = 100 * (1 - stageP);
+    toast(STAGES[stage] + " 残り " + (pct < 1 ? pct.toFixed(2) : pct.toFixed(1)) + "%" + (stageLeft < 200 ? "（" + stageLeft + "マス）" : ""));
+  };
+
+  $("cClose").onclick = () => {
+    $("card").hidden = true;
+    if (cardMode === "new") { lift.to = 0; $("sdone").hidden = true; newBall(); lastTier = ""; setStageUI(); loadScene(pickScene()); invalidate(true, true); toast("棚に飾った。新しい塊を置いた"); }
+  };
+  const saveSettings = () => { try { localStorage.setItem("alumi-settings", JSON.stringify({ sound: opt.sound, vol: opt.vol, bgm: opt.bgm, bvol: opt.bvol })); } catch (e) {} };
+  $("sndOn").checked = opt.sound; $("sndVol").value = Math.round(opt.vol * 100);
+  // BGM: 録音を継ぎ目なくループ。効果音とは別の音量で、リミッターを通さず直接鳴らす(叩く音で揺れないように)
+  const BGM = { fire: "bgm/fire.mp3", river: "bgm/river.mp3", waves: "bgm/waves.mp3", rain: "bgm/rain.mp3" }, bgmBuf = {}; let bgmNow = null, bgmGain = null, bgmReq = 0;
+  const bvolGain = () => Math.pow(opt.bvol, 1.6) * 0.9;
+  function playBgm() {
+    if (!AC) return; if (!bgmGain) { bgmGain = AC.createGain(); bgmGain.gain.value = bvolGain(); bgmGain.connect(AC.destination); }
+    const id = opt.bgm, req = ++bgmReq;
+    if (bgmNow && bgmNow.id === id) return;
+    if (bgmNow) { const o = bgmNow; o.g.gain.setTargetAtTime(0, AC.currentTime, 0.5); setTimeout(() => { try { o.s.stop(); } catch (e) {} }, 3000); bgmNow = null; }
+    if (!BGM[id]) return;
+    const go = buf => { if (req !== bgmReq) return; const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf; s.loop = true; s.loopStart = 0.06; s.loopEnd = buf.duration - 0.06;
+      g.gain.value = 0; g.gain.setTargetAtTime(1, AC.currentTime, 0.8); s.connect(g); g.connect(bgmGain); s.start(0, 0.06); bgmNow = { id, s, g }; };
+    if (bgmBuf[id]) go(bgmBuf[id]);
+    else fetch(BGM[id]).then(r => r.arrayBuffer()).then(a => new Promise((ok, ng) => AC.decodeAudioData(a, ok, ng))).then(b => { bgmBuf[id] = b; go(b); }).catch(() => toast("BGMを読み込めなかった"));
+  }
+  $("bgmSel").value = opt.bgm; $("bgmVol").value = Math.round(opt.bvol * 100);
+  $("bgmSel").onchange = e => { opt.bgm = e.target.value; saveSettings(); initAudio(); if (AC && AC.state === "suspended") AC.resume(); playBgm(); };
+  $("bgmVol").oninput = e => { opt.bvol = +e.target.value / 100; if (bgmGain) bgmGain.gain.setTargetAtTime(bvolGain(), AC.currentTime, 0.05); saveSettings(); };
+  // 音はブラウザの決まりで、最初に画面に触れたときからしか鳴らせない
+  document.addEventListener("pointerdown", () => { initAudio(); if (AC && AC.state === "suspended") AC.resume(); playBgm(); }, { capture: true });
+  $("bGear").onclick = () => { disarm(); impDisarm(); $("bDiscard").disabled = stage >= STAGES.length; $("settings").hidden = false; };
+  /* セーブの書き出し・読み込み(機種変更や、Claudeの中からホーム画面のアプリへの引っ越し用)
+     中身: 作業中の玉・棚(写真つき)・設定。読み込むと今のデータは上書きされる */
+  async function exportSave() {
+    save(); const d = new Date(), pad = n => String(n).padStart(2, "0");
+    const name = "alumi-save-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + ".json";
+    const blob = new Blob([JSON.stringify({ app: "alumi-tama", v: 1, at: Date.now(), save: snapshot(), shelf, settings: { sound: opt.sound, vol: opt.vol, bgm: opt.bgm, bvol: opt.bvol } })], { type: "application/json" });
+    let dl = null; try { dl = window.claude && claude.use ? await claude.use("downloads") : null; } catch (e) {}
+    if (dl) { try { await dl.save({ filename: name, data: blob }); toast("書き出した"); } catch (e) { if (e && e.code !== "declined") toast("書き出せなかった（" + (e.code || "不明") + "）"); } return; }
+    try { const file = new File([blob], name, { type: "application/json" }); // スマホでは「共有」から「ファイルに保存」できる
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "アルミ玉工房のセーブ" }); toast("書き出した"); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("書き出した");
+  }
+  let impData = null, impTm = 0;
+  function impDisarm() { clearTimeout(impTm); impData = null; const b = $("bImport"); b.classList.remove("armed"); b.textContent = "読み込む"; }
+  $("bExport").onclick = () => exportSave();
+  $("bImport").onclick = () => {
+    if (!impData) { $("fImport").value = ""; $("fImport").click(); return; }
+    const d = impData; impDisarm();
+    try { const sv = Object.assign({}, d.save, { t: Date.now() }); localStorage.setItem(SKEY, JSON.stringify(sv)); localStorage.setItem(SHELF_KEY, JSON.stringify((d.shelf || []).map(x => { const o = Object.assign({}, x); delete o.tc; return o; })));
+      if (d.settings) localStorage.setItem("alumi-settings", JSON.stringify(d.settings)); }
+    catch (e) { toast("保存容量が足りず読み込めなかった"); return; }
+    importing = true; clearTimeout(saveT); location.reload();
+  };
+  $("fImport").onchange = async e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    try { const d = JSON.parse(await f.text()); if (!d || d.app !== "alumi-tama" || !d.save || !Array.isArray(d.shelf)) throw 0;
+      impData = d; const b = $("bImport"); b.classList.add("armed"); b.textContent = "もう一度押すと上書き（棚" + d.shelf.length + "個）"; clearTimeout(impTm); impTm = setTimeout(impDisarm, 6000);
+    } catch (er) { toast("アルミ玉工房のセーブファイルではないようだ"); }
+  };
+  // 破棄: 1回目で赤く変わり、3秒以内にもう一度押すと実行(押し間違え防止)
+  let armTm = 0;
+  function disarm() { clearTimeout(armTm); const b = $("bDiscard"); b.classList.remove("armed"); b.textContent = "この玉を破棄して新しい塊にする"; }
+  $("bDiscard").onclick = () => {
+    const b = $("bDiscard");
+    if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "もう一度押すと破棄（元に戻せない）"; armTm = setTimeout(disarm, 3000); return; }
+    disarm(); $("settings").hidden = true; $("sdone").hidden = true; $("card").hidden = true; pending = false; lift.to = 0;
+    newBall(); lastTier = ""; setStageUI(); loadScene(pickScene()); invalidate(true, true); toast("破棄した。新しい塊を置いた");
+  };
+  $("setClose").onclick = () => { $("settings").hidden = true; };
+  $("settings").addEventListener("pointerdown", e => { if (e.target === $("settings")) $("settings").hidden = true; });
+  $("sndOn").onchange = e => { opt.sound = e.target.checked; if (!opt.sound) scrub(0); saveSettings(); };
+  $("sndVol").oninput = e => { opt.vol = +e.target.value / 100; if (master) master.gain.setTargetAtTime(0.9 * opt.vol, AC.currentTime, 0.03); saveSettings(); };
+  const SVG_GRID = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></g></svg>', SVG_BACK = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  $("bShelf").onclick = () => {
+    const open = $("shelf").hidden; $("shelf").hidden = !open; $("bShelf").innerHTML = open ? SVG_BACK : SVG_GRID; $("bShelf").setAttribute("aria-label", open ? "作業に戻る" : "完成棚");
+    // 棚を開くときは完成カードをしまい、戻ったら仕上げた直後のカードだけ出し直す
+    if (open) { parked = !$("card").hidden && cardMode === "new" ? parkedIt : null; $("card").hidden = true; }
+    else { $("card").hidden = true; if (parked) { openCard(parked, "new"); parked = null; } }
+    $("bShow").hidden = open; $("stage").classList.toggle("shelfing", open); // 棚を見ている間は作業用のボタンを隠す
+    if (open) { shPage = 0; renderShelf(); }
+  };
+  $("sdNext").onclick = () => { $("sdone").hidden = true; lift.to = 0; pending = false; startStage(stage + 1); setStageUI(); toast(STAGES[stage] + " 開始"); invalidate(true, true); };
+  $("bFast").onclick = () => { $("settings").hidden = true; if (stage >= STAGES.length || pending) return; finishStage(); invalidate(true, true); };
+  window.addEventListener("resize", resize);
+  new ResizeObserver(resize).observe($("stage"));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { save(); cloudSoon(true); } });
+
+  /* ---------- 起動 ---------- */
+  if (!load()) newBall();
+  setStageUI(); if (pending) showStageDone(); resize(); invalidate(true, true);
+  if (stage >= STAGES.length && cnt.done) setTimeout(() => openCard(currentItem(), "new"), 600); // 完成カードの途中で閉じていた場合
+  loadScene(savedScene >= 0 && savedScene < SCENES.length ? savedScene : pickScene());
+  if (window.claude && claude.use) cloudStart();
+  window.__dbg = { hammerAt, polishAt, startStage, stageProgress, celebrate, opt, get shelf() { return shelf; }, get left() { return stageLeft; }, area, meanR, R, PGg, SHg, CRg, RH, NEED, get stage() { return stage; }, newBall, render: () => invalidate(true, true), view, loadScene, SCENES };
+})();
+</script>
+
+
+<button id="upd" type="button" hidden>新しい版があります（タップで更新）</button>
+<script>
+/* ホーム画面アプリ: オフライン用の仕組みを登録し、新しい版が届いたら知らせる */
+(() => {
+  if (!("serviceWorker" in navigator)) return;
+  const btn = document.getElementById("upd"); let waiting = null, reloading = false;
+  const show = w => { waiting = w; btn.hidden = false; };
+  btn.onclick = () => { if (waiting) waiting.postMessage("skip"); btn.hidden = true; };
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (reloading) return; reloading = true; location.reload(); });
+  navigator.serviceWorker.register("sw.js").then(reg => {
+    if (reg.waiting && navigator.serviceWorker.controller) show(reg.waiting);
+    reg.addEventListener("updatefound", () => { const w = reg.installing; w && w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) show(w); }); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+})();
+</script>
+</body></html>
