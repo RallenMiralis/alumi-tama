@@ -481,6 +481,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     const Rt = meanR(), d = Math.hypot(wx, wy); let th = Math.atan2(wy, wx); if (th < 0) th += TAU;
     if (d / R[wi(Math.round(th / DT))] > 1.12) return 0;
     const g = GRITS[opt.grit], [gx, gy] = toGrid(wx, wy, Rt), rc = 0.085 / (2 * GS) * G, f = Math.min(dist / (0.085 * Rt), 3);
+    { const rr = Math.ceil(rc * 2.6) + 1; markCells(Math.floor(gx) - rr, Math.floor(gy) - rr, Math.ceil(gx) + rr, Math.ceil(gy) + rr); }
     eachCell(gx, gy, rc, (q, w) => {
       const a = w * f;
       PGg[q] = Math.min(1.05, PGg[q] + POLISH_K * g.rate * a * opt.speed);
@@ -513,6 +514,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     else { for (let q = 0; q < GG; q++) { PGg[q] = Math.max(PGg[q], 1); SHg[q] = 1; HMg[q] = 0; } }
   }
   function startStage(n) {
+    fullBall = true; dirtyBall = true;
     stage = n; opt.grit = clamp(n - 1, 0, GRITS.length - 1);
     if (n >= 1) {
       // 叩き切った: 形とシワを仕上げた状態にそろえる
@@ -525,6 +527,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   const cv = $("cv"), ctx = cv.getContext("2d"), dc = $("dc"), dx = dc.getContext("2d");
   const oc = document.createElement("canvas"), octx = oc.getContext("2d");
   let W = 2, H = 2, img = null, dirtyBall = true, raf = 0, dirtyUI = true;
+  /* 磨いている間は、変化したマスの範囲(drc)だけ描き直す。それ以外の変化(形・向き・大きさ)は全体を描き直す(fullBall) */
+  let fullBall = true, drc = null;
+  function markCells(i0, j0, i1, j1) { if (!drc) drc = [i0, j0, i1, j1]; else { drc[0] = Math.min(drc[0], i0); drc[1] = Math.min(drc[1], j0); drc[2] = Math.max(drc[2], i1); drc[3] = Math.max(drc[3], j1); } dirtyBall = true; }
   const noise = new Float32Array(65536); for (let i = 0; i < 65536; i++) noise[i] = Math.random() - 0.5;
   const DV = new Float32Array(N), SL = new Float32Array(N);
   /* 映り込む環境: 撮影スタジオを正距円筒マップ(HDR)で持つ。
@@ -997,27 +1002,32 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   const P07 = new Float32Array(257); for (let i = 0; i <= 256; i++) P07[i] = Math.pow(i / 256, 0.55);
   const F0 = [0.913, 0.922, 0.924]; // アルミの垂直入射反射率
   const EXPO = 0.8;
-  let BW = 1, BH = 1, bloom = new Float32Array(3), bimg = null;
+  let BW = 1, BH = 1, bloom = new Float32Array(3), bloomSrc = new Float32Array(3), bimg = null;
   const bc = document.createElement("canvas"), bctx = bc.getContext("2d");
 
   function sc() { return Math.min(W, H) / (2 * R0 * 1.45) * view.zoom; }
   const toWorld = (px, py) => { const s = sc(); return [view.x + (px - W / 2) / s, view.y + (py - H / 2) / s]; };
   const toScr = (x, y) => { const s = sc(); return [(x - view.x) * s + W / 2, (y - view.y) * s + H / 2]; };
 
-  /* lo: 磨いている間と濡れ跡が消えるまでは、2×2画素ごとに1回だけ計算して負荷を約1/4にする(指を離して落ち着いたら、くっきり描き直す) */
-  let lastLo = false, loImg = null; const loc = document.createElement("canvas"), locx = loc.getContext("2d");
-  function renderBall(lo) {
-    dirtyBall = false; const st = lo ? 2 : 1, stq = st * st; lastLo = !!lo;
+  function renderBall() {
+    dirtyBall = false; const part = !fullBall && drc, dr = drc; fullBall = false; drc = null;
     const Rt = meanR(); let rmax = 0;
     for (let i = 0; i < N; i++) { DV[i] = (R[i] - Rt) / Rt; SL[i] = (R[wi(i + 2)] - R[wi(i - 2)]) / (4 * DT * Rt); if (R[i] > rmax) rmax = R[i]; }
     const gk = G / (2 * GS * Rt);
     let trOn = false; for (let q = 0; q < GG; q += 7) if (TRg[q] > 0.01) { trOn = true; break; }
     const data = img.data, s = sc(), hw = W / 2, hh = H / 2, vx = view.x, vy = view.y;
-    bloom.fill(0);
+    // 描き直す範囲(画面の画素)。部分描き直しはにじみ用の4画素の区切りにそろえる
+    let X0 = 0, Y0 = 0, X1 = W, Y1 = H;
+    if (part) { const tx = gu => hw + ((gu + 0.5 - G / 2) / gk - vx) * s, ty = gv => hh + ((gv + 0.5 - G / 2) / gk - vy) * s;
+      X0 = Math.max(0, (Math.floor(tx(dr[0] - 1.5)) - 2) & ~3); X1 = Math.min(W, (Math.ceil(tx(dr[2] + 1.5)) + 6) & ~3);
+      Y0 = Math.max(0, (Math.floor(ty(dr[1] - 1.5)) - 2) & ~3); Y1 = Math.min(H, (Math.ceil(ty(dr[3] + 1.5)) + 6) & ~3);
+      if (X1 <= X0 || Y1 <= Y0) return;
+      for (let by = Y0 >> 2; by < Math.ceil(Y1 / 4); by++) bloomSrc.fill(0, (by * BW + (X0 >> 2)) * 3, (by * BW + Math.ceil(X1 / 4)) * 3);
+    } else bloomSrc.fill(0);
     let k = 0;
-    for (let y = 0; y < H; y += st) {
-      const wy = vy + (y - hh) / s, brow = (y >> 2) * BW; k = y * W * 4;
-      for (let x = 0; x < W; x += st, k += 4 * st) {
+    for (let y = Y0; y < Y1; y++) {
+      const wy = vy + (y - hh) / s, brow = (y >> 2) * BW; k = (y * W + X0) * 4;
+      for (let x = X0; x < X1; x++, k += 4) {
         const wx = vx + (x - hw) / s, d = Math.sqrt(wx * wx + wy * wy);
         if (d > rmax + 1) { data[k + 3] = 0; continue; }
         let th = Math.atan2(wy, wx); if (th < 0) th += TAU;
@@ -1067,18 +1077,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
         if (tr > 0) grain = (grain + (1 - grain) * 0.85 * tr) * (1 + 0.5 * tr); // 濡れ: ざらつきが消え、ひと回り明るく照り返す
         cr *= (F0[0] + (1 - F0[0]) * fr) * grain * EXPO; cg *= (F0[1] + (1 - F0[1]) * fr) * grain * EXPO; cb *= (F0[2] + (1 - F0[2]) * fr) * grain * EXPO;
         const lum = 0.2126 * cr + 0.7152 * cg + 0.0722 * cb;
-        if (lum > 2.2) { const e = (lum - 2.2) / lum * a * stq / 16, q = (brow + (x >> 2)) * 3; bloom[q] += cr * e; bloom[q + 1] += cg * e; bloom[q + 2] += cb * e; }
+        if (lum > 2.2) { const e = (lum - 2.2) / lum * a / 16, q = (brow + (x >> 2)) * 3; bloomSrc[q] += cr * e; bloomSrc[q + 1] += cg * e; bloomSrc[q + 2] += cb * e; }
         data[k] = tone(cr); data[k + 1] = tone(cg); data[k + 2] = tone(cb);
         data[k + 3] = a * 255;
       }
     }
-    if (lo) { // 計算した画素だけを半分の大きさの絵に集め、なめらかに引き伸ばして描く(角ばって見えないように)
-      const w2 = Math.ceil(W / 2), h2 = Math.ceil(H / 2);
-      if (!loImg || loImg.width !== w2 || loImg.height !== h2) { loc.width = w2; loc.height = h2; loImg = locx.createImageData(w2, h2); }
-      const src = new Uint32Array(data.buffer), dst = new Uint32Array(loImg.data.buffer);
-      for (let y = 0, j = 0; y < H; y += 2) { const r0 = y * W; for (let x = 0; x < W; x += 2) dst[j++] = src[r0 + x]; }
-      locx.putImageData(loImg, 0, 0); octx.clearRect(0, 0, W, H); octx.imageSmoothingEnabled = true; octx.drawImage(loc, 0, 0, w2 * 2, h2 * 2);
-    } else octx.putImageData(img, 0, 0);
+    if (part) octx.putImageData(img, 0, 0, X0, Y0, X1 - X0, Y1 - Y0); else octx.putImageData(img, 0, 0);
+    bloom.set(bloomSrc);
     if (bgReady) { const nr = meanR() * sc(); if (Math.abs(nr - bgR) > bgR * 0.012) { clearTimeout(bgTm); bgTm = setTimeout(() => { buildBackdrop(); buildReflection(); invalidate(false, false); }, 400); } buildReflection(); }
     // にじみ(ブルーム): 強い光だけを縮小バッファでぼかして重ねる
     const tmp = new Float32Array(bloom.length);
@@ -1203,8 +1208,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   let trLast = 0, trAny = false;
   function frame() { raf = 0; const now0 = performance.now();
     { const now = performance.now(), dtt = Math.min(0.1, (now - (trLast || now)) / 1000); trLast = now; let any = false;
-      if (dtt > 0) { const k = Math.exp(-dtt / 0.45); for (let q = 0; q < GG; q++) if (TRg[q] > 0.012) { TRg[q] *= k; any = true; } else TRg[q] = 0; }
-      if (any) dirtyBall = true; trAny = any; } if (dirtyBall && now0 - lastRB < 32) { raf = requestAnimationFrame(frame); return; } const lo = stage > 0 && stage < STAGES.length && (ptrs.size > 0 || trAny || now0 - lastInput < 300); /* 磨いている間だけ */ if (lastLo && !lo) dirtyBall = true; if (dirtyBall) { lastRB = now0; renderBall(lo); } drawScene(); if (dirtyUI) updateUI(); if (lastLo || lift.cur !== lift.to || trAny || hits.length || performance.now() < hl.until || performance.now() - glint.t0 < GLINT_MS) raf = requestAnimationFrame(frame); }
+      if (dtt > 0) { const k = Math.exp(-dtt / 0.45); let i0 = G, j0 = G, i1 = -1, j1 = -1; for (let q = 0; q < GG; q++) { const tv = TRg[q]; if (tv === 0) continue; if (tv > 0.012) { TRg[q] = tv * k; any = true; } else TRg[q] = 0; const i = q % G, j = (q / G) | 0; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }
+        if (i1 >= 0) markCells(i0, j0, i1, j1); } trAny = any; } if (dirtyBall && now0 - lastRB < 32) { raf = requestAnimationFrame(frame); return; } if (dirtyBall) { lastRB = now0; renderBall(); } drawScene(); if (dirtyUI) updateUI(); if (lift.cur !== lift.to || trAny || hits.length || performance.now() < hl.until || performance.now() - glint.t0 < GLINT_MS) raf = requestAnimationFrame(frame); }
   let dustLast = 0, glitTm = 0, lastInput = performance.now(), lastRB = 0;
   function dustTick(now) { dustRaf = 0; if (document.hidden || !$("shelf").hidden || now - lastInput > 40000) return; dustRaf = requestAnimationFrame(dustTick); if (now - dustLast < 50) return; dustLast = now; drawDust(now); }
   // 埃は1秒に20回だけ動かし、40秒触らなければ止めて休む。触ればまた動き出す
@@ -1212,7 +1217,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   const wakeDust = () => { lastInput = performance.now(); if (!dustRaf) dustRaf = requestAnimationFrame(dustTick); };
   document.addEventListener("pointerdown", wakeDust, { capture: true }); document.addEventListener("pointermove", wakeDust, { capture: true, passive: true });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) wakeDust(); });
-  function invalidate(ball, ui) { if (ball) dirtyBall = true; if (ui) dirtyUI = true; if (!raf) raf = requestAnimationFrame(frame); }
+  function invalidate(ball, ui) { if (ball) { dirtyBall = true; fullBall = true; } if (ui) dirtyUI = true; if (!raf) raf = requestAnimationFrame(frame); }
 
   function resize(fd) { // fd: 写真用に一時的に解像度を上げる(画面のキャンバスはそのまま)
     if (typeof fd !== "number") fd = 0;
@@ -1222,7 +1227,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     if (!fd && (cv.width !== W || cv.height !== H)) { cv.width = W; cv.height = H; dc.width = W; dc.height = H; }
     oc.width = W; oc.height = H; img = octx.createImageData(W, H);
     if (ENV.length && !fd) buildBackdrop();
-    BW = Math.ceil(W / 4); BH = Math.ceil(H / 4); bc.width = BW; bc.height = BH; bloom = new Float32Array(BW * BH * 3); bimg = bctx.createImageData(BW, BH);
+    BW = Math.ceil(W / 4); BH = Math.ceil(H / 4); bc.width = BW; bc.height = BH; bloom = new Float32Array(BW * BH * 3); bloomSrc = new Float32Array(BW * BH * 3); bimg = bctx.createImageData(BW, BH);
     invalidate(true, false);
   }
 
@@ -1501,7 +1506,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
       return;
     }
     if (ptrs.size >= 2) return;
-    op = "polish"; last = toWorld(x, y); brushPt.on = true; brushPt.x = x; brushPt.y = y; invalidate(false, false);
+    op = "polish"; last = toWorld(x, y); brushPt.on = true; brushPt.x = x; brushPt.y = y; invalidate(true, false); // なぞり始めは念のため全体を描き直す
   });
   cv.addEventListener("pointermove", ev => {
     if (!ptrs.has(ev.pointerId)) return;
@@ -1512,7 +1517,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     if (dist > 0.01) {
       const step = 0.11 * meanR() * 0.5, steps = Math.max(1, Math.ceil(dist / step));
       for (let i = 1; i <= steps; i++) { const t = i / steps; cnt.dist += polishAt(last[0] + (now[0] - last[0]) * t, last[1] + (now[1] - last[1]) * t, dist / steps); }
-      last = now; touchWork(); scrub(dist * 0.012, shAt(now[0], now[1])); if (Math.random() < 0.5) hits.push({ x, y, t: performance.now(), dust: true, dx: (Math.random() - 0.5) * 30, dy: (Math.random() - 0.5) * 30 }); invalidate(true, true);
+      last = now; touchWork(); scrub(dist * 0.012, shAt(now[0], now[1])); if (Math.random() < 0.5) hits.push({ x, y, t: performance.now(), dust: true, dx: (Math.random() - 0.5) * 30, dy: (Math.random() - 0.5) * 30 }); invalidate(false, true);
     } else invalidate(false, false);
   });
   function endPtr(ev) {
