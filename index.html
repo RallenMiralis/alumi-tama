@@ -1004,8 +1004,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   const toWorld = (px, py) => { const s = sc(); return [view.x + (px - W / 2) / s, view.y + (py - H / 2) / s]; };
   const toScr = (x, y) => { const s = sc(); return [(x - view.x) * s + W / 2, (y - view.y) * s + H / 2]; };
 
-  function renderBall() {
-    dirtyBall = false;
+  /* lo: 磨いている間と濡れ跡が消えるまでは、2×2画素ごとに1回だけ計算して負荷を約1/4にする(指を離して落ち着いたら、くっきり描き直す) */
+  let lastLo = false, loImg = null; const loc = document.createElement("canvas"), locx = loc.getContext("2d");
+  function renderBall(lo) {
+    dirtyBall = false; const st = lo ? 2 : 1, stq = st * st; lastLo = !!lo;
     const Rt = meanR(); let rmax = 0;
     for (let i = 0; i < N; i++) { DV[i] = (R[i] - Rt) / Rt; SL[i] = (R[wi(i + 2)] - R[wi(i - 2)]) / (4 * DT * Rt); if (R[i] > rmax) rmax = R[i]; }
     const gk = G / (2 * GS * Rt);
@@ -1013,9 +1015,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     const data = img.data, s = sc(), hw = W / 2, hh = H / 2, vx = view.x, vy = view.y;
     bloom.fill(0);
     let k = 0;
-    for (let y = 0; y < H; y++) {
-      const wy = vy + (y - hh) / s, brow = (y >> 2) * BW;
-      for (let x = 0; x < W; x++, k += 4) {
+    for (let y = 0; y < H; y += st) {
+      const wy = vy + (y - hh) / s, brow = (y >> 2) * BW; k = y * W * 4;
+      for (let x = 0; x < W; x += st, k += 4 * st) {
         const wx = vx + (x - hw) / s, d = Math.sqrt(wx * wx + wy * wy);
         if (d > rmax + 1) { data[k + 3] = 0; continue; }
         let th = Math.atan2(wy, wx); if (th < 0) th += TAU;
@@ -1065,12 +1067,18 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
         if (tr > 0) grain = (grain + (1 - grain) * 0.85 * tr) * (1 + 0.5 * tr); // 濡れ: ざらつきが消え、ひと回り明るく照り返す
         cr *= (F0[0] + (1 - F0[0]) * fr) * grain * EXPO; cg *= (F0[1] + (1 - F0[1]) * fr) * grain * EXPO; cb *= (F0[2] + (1 - F0[2]) * fr) * grain * EXPO;
         const lum = 0.2126 * cr + 0.7152 * cg + 0.0722 * cb;
-        if (lum > 2.2) { const e = (lum - 2.2) / lum * a / 16, q = (brow + (x >> 2)) * 3; bloom[q] += cr * e; bloom[q + 1] += cg * e; bloom[q + 2] += cb * e; }
+        if (lum > 2.2) { const e = (lum - 2.2) / lum * a * stq / 16, q = (brow + (x >> 2)) * 3; bloom[q] += cr * e; bloom[q + 1] += cg * e; bloom[q + 2] += cb * e; }
         data[k] = tone(cr); data[k + 1] = tone(cg); data[k + 2] = tone(cb);
         data[k + 3] = a * 255;
       }
     }
-    octx.putImageData(img, 0, 0);
+    if (lo) { // 計算した画素だけを半分の大きさの絵に集め、なめらかに引き伸ばして描く(角ばって見えないように)
+      const w2 = Math.ceil(W / 2), h2 = Math.ceil(H / 2);
+      if (!loImg || loImg.width !== w2 || loImg.height !== h2) { loc.width = w2; loc.height = h2; loImg = locx.createImageData(w2, h2); }
+      const src = new Uint32Array(data.buffer), dst = new Uint32Array(loImg.data.buffer);
+      for (let y = 0, j = 0; y < H; y += 2) { const r0 = y * W; for (let x = 0; x < W; x += 2) dst[j++] = src[r0 + x]; }
+      locx.putImageData(loImg, 0, 0); octx.clearRect(0, 0, W, H); octx.imageSmoothingEnabled = true; octx.drawImage(loc, 0, 0, w2 * 2, h2 * 2);
+    } else octx.putImageData(img, 0, 0);
     if (bgReady) { const nr = meanR() * sc(); if (Math.abs(nr - bgR) > bgR * 0.012) { clearTimeout(bgTm); bgTm = setTimeout(() => { buildBackdrop(); buildReflection(); invalidate(false, false); }, 400); } buildReflection(); }
     // にじみ(ブルーム): 強い光だけを縮小バッファでぼかして重ねる
     const tmp = new Float32Array(bloom.length);
@@ -1195,8 +1203,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   let trLast = 0, trAny = false;
   function frame() { raf = 0; const now0 = performance.now();
     { const now = performance.now(), dtt = Math.min(0.1, (now - (trLast || now)) / 1000); trLast = now; let any = false;
-      if (dtt > 0) { const k = Math.exp(-dtt / 0.45); for (let q = 0; q < GG; q++) if (TRg[q] > 0.003) { TRg[q] *= k; any = true; } else TRg[q] = 0; }
-      if (any) dirtyBall = true; trAny = any; } if (dirtyBall && now0 - lastRB < 32) { raf = requestAnimationFrame(frame); return; } if (dirtyBall) { lastRB = now0; renderBall(); } drawScene(); if (dirtyUI) updateUI(); if (lift.cur !== lift.to || trAny || hits.length || performance.now() < hl.until || performance.now() - glint.t0 < GLINT_MS) raf = requestAnimationFrame(frame); }
+      if (dtt > 0) { const k = Math.exp(-dtt / 0.45); for (let q = 0; q < GG; q++) if (TRg[q] > 0.012) { TRg[q] *= k; any = true; } else TRg[q] = 0; }
+      if (any) dirtyBall = true; trAny = any; } if (dirtyBall && now0 - lastRB < 32) { raf = requestAnimationFrame(frame); return; } const lo = stage > 0 && stage < STAGES.length && (ptrs.size > 0 || trAny || now0 - lastInput < 300); /* 磨いている間だけ */ if (lastLo && !lo) dirtyBall = true; if (dirtyBall) { lastRB = now0; renderBall(lo); } drawScene(); if (dirtyUI) updateUI(); if (lastLo || lift.cur !== lift.to || trAny || hits.length || performance.now() < hl.until || performance.now() - glint.t0 < GLINT_MS) raf = requestAnimationFrame(frame); }
   let dustLast = 0, glitTm = 0, lastInput = performance.now(), lastRB = 0;
   function dustTick(now) { dustRaf = 0; if (document.hidden || !$("shelf").hidden || now - lastInput > 40000) return; dustRaf = requestAnimationFrame(dustTick); if (now - dustLast < 50) return; dustLast = now; drawDust(now); }
   // 埃は1秒に20回だけ動かし、40秒触らなければ止めて休む。触ればまた動き出す
@@ -1605,6 +1613,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   window.addEventListener("resize", resize);
   new ResizeObserver(resize).observe($("stage"));
   document.addEventListener("visibilitychange", () => { if (document.hidden) { save(); cloudSoon(true); } });
+  // 音の処理は鳴っていなくても電池を使うので、BGMなしで20秒触らなければ止める(触れば戻る)。画面を離れたら常に止める
+  setInterval(() => { if (AC && AC.state === "running" && !bgmNow && performance.now() - lastInput > 20000) AC.suspend().catch(() => {}); }, 5000);
+  document.addEventListener("visibilitychange", () => { if (!AC) return; if (document.hidden) AC.suspend().catch(() => {}); else if (bgmNow) AC.resume().catch(() => {}); });
 
   /* ---------- 起動 ---------- */
   if (!load()) newBall();
