@@ -319,8 +319,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
         <label class="row"><span>BGMの音量</span><input id="bgmVol" type="range" min="0" max="100" step="1" value="50"></label>
         <div class="setsec">この玉</div>
         <button id="bDiscard" class="danger" type="button">この玉を破棄して新しい塊にする</button>
-        <div class="setsec">セーブデータ</div>
-        <div class="iorow"><button id="bExport" class="io" type="button">書き出す</button><button id="bImport" class="io" type="button">読み込む</button></div>
+        <div class="setsec">バックアップ</div>
+        <div class="iorow" style="grid-auto-flow: row"><button id="bExport" class="io" type="button">バックアップを保存</button><button id="bImport" class="io" type="button">バックアップから復元</button></div>
         <input id="fImport" type="file" accept=".json,application/json" hidden>
         <div id="dlSec" hidden><div class="setsec">景色の保存（オフライン用）</div><div class="dlstat" id="dlStat"></div><button id="bDlAll" class="io" type="button">残りの景色をすべて追加</button></div>
         <div id="devTools" style="display:contents">
@@ -1777,27 +1777,27 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     const name = "alumi-save-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + ".json";
     const blob = new Blob([JSON.stringify({ app: "alumi-tama", v: 1, at: Date.now(), save: snapshot(), shelf, settings: { sound: opt.sound, vol: opt.vol, bgm: opt.bgm, bvol: opt.bvol } })], { type: "application/json" });
     let dl = null; try { dl = window.claude && claude.use ? await claude.use("downloads") : null; } catch (e) {}
-    if (dl) { try { await dl.save({ filename: name, data: blob }); toast("書き出しました"); } catch (e) { if (e && e.code !== "declined") toast("書き出せませんでした（" + (e.code || "不明") + "）"); } return; }
+    if (dl) { try { await dl.save({ filename: name, data: blob }); toast("バックアップを保存しました"); } catch (e) { if (e && e.code !== "declined") toast("バックアップを保存できませんでした（" + (e.code || "不明") + "）"); } return; }
     try { const file = new File([blob], name, { type: "application/json" }); // スマホでは「共有」から「ファイルに保存」できる
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "アルミ玉工房のセーブ" }); toast("書き出しました"); return; } } catch (e) { if (e && e.name === "AbortError") return; }
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("書き出しました");
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "アルミ玉工房のバックアップ" }); toast("バックアップを保存しました"); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("バックアップを保存しました");
   }
   let impData = null, impTm = 0;
-  function impDisarm() { clearTimeout(impTm); impData = null; const b = $("bImport"); b.classList.remove("armed"); b.textContent = "読み込む"; }
+  function impDisarm() { clearTimeout(impTm); impData = null; const b = $("bImport"); b.classList.remove("armed"); b.textContent = "バックアップから復元"; }
   $("bExport").onclick = () => exportSave();
   $("bImport").onclick = () => {
     if (!impData) { $("fImport").value = ""; $("fImport").click(); return; }
     const d = impData; impDisarm();
     try { const sv = Object.assign({}, d.save, { t: Date.now() }); localStorage.setItem(SKEY, JSON.stringify(sv)); localStorage.setItem(SHELF_KEY, JSON.stringify((d.shelf || []).map(x => { const o = Object.assign({}, x); delete o.tc; return o; })));
       if (d.settings) localStorage.setItem("alumi-settings", JSON.stringify(d.settings)); }
-    catch (e) { toast("保存容量が足りず、読み込めませんでした"); return; }
+    catch (e) { toast("保存容量が足りず、復元できませんでした"); return; }
     importing = true; clearTimeout(saveT); location.reload();
   };
   $("fImport").onchange = async e => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
     try { const d = JSON.parse(await f.text()); if (!d || d.app !== "alumi-tama" || !d.save || !Array.isArray(d.shelf)) throw 0;
-      impData = d; const b = $("bImport"); b.classList.add("armed"); b.textContent = "もう一度押すと上書きします（棚" + d.shelf.length + "個）"; clearTimeout(impTm); impTm = setTimeout(impDisarm, 6000);
-    } catch (er) { toast("アルミ玉工房のセーブファイルではないようです"); }
+      impData = d; const b = $("bImport"); b.classList.add("armed"); b.textContent = "もう一度押すと復元します（棚" + d.shelf.length + "個）"; clearTimeout(impTm); impTm = setTimeout(impDisarm, 6000);
+    } catch (er) { toast("アルミ玉工房のバックアップファイルではないようです"); }
   };
   // 破棄: 1回目で赤く変わり、3秒以内にもう一度押すと実行(押し間違え防止)
   let armTm = 0;
