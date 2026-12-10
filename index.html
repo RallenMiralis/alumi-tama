@@ -11,6 +11,7 @@
 <style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:#06080d}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#06080d}img{max-width:100%}[hidden]{display:none!important}
 #upd{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;border:1px solid rgba(201,168,106,.6);background:#141a26;color:#ead7a4;border-radius:20px;padding:10px 18px;font:600 13px -apple-system,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.5)}</style>
 <style>#devTools{display:none!important}</style>
+<script>window.__PWA=true;</script>
 <script>/* ホーム画面版: 動作確認用ボタンは隠す。リセット番号が変わった時だけ、進行中の玉と棚を一度消す(設定は残す) */
 try{if(localStorage.getItem("alumi-reset")!=="2"){localStorage.removeItem("alumi-tama-v4");localStorage.removeItem("alumi-shelf-v1");localStorage.setItem("alumi-reset","2");}}catch(e){}</script>
 </head><body>
@@ -175,6 +176,19 @@ h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .06em; }
 #scene.tap { pointer-events: auto; cursor: pointer; color: var(--done); }
 #card { position: fixed; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; padding: 0 16px; z-index: 5; } /* 道具パネルの上に重ね、仕上がった玉は隠さない */
 #card[hidden] { display: none; }
+/* 景色の保存(ホーム画面版だけ) */
+#dlDlg { position: fixed; inset: 0; z-index: 9; background: rgba(6,8,13,.72); display: flex; align-items: center; justify-content: center; padding: 16px; }
+#dlDlg[hidden] { display: none; }
+.dlbox { width: min(340px, 100%); background: rgba(20,25,28,.98); border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.dlbox b { font-size: 15px; letter-spacing: .06em; } .dlbox p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--muted); }
+.dlbtns { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.dlbtns button { height: 42px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--fg); font: 500 13.5px var(--f-ui); cursor: pointer; }
+.dlbtns button.main { background: var(--polish); color: #0c1a20; border-color: transparent; font-weight: 700; }
+.dlprog { position: relative; height: 22px; border-radius: 11px; overflow: hidden; background: rgba(10,12,14,.66); border: 1px solid rgba(231,236,239,.2); }
+.dlprog[hidden] { display: none; }
+.dlprog i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--polish); opacity: .85; transition: width .25s; }
+.dlprog span { position: absolute; inset: 0; display: grid; place-items: center; font: 600 11.5px var(--f-num); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.dlstat { font-size: 12.5px; color: var(--muted); }
 #sdone { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 12px; z-index: 4; pointer-events: none; } /* 下に出して、玉は上へ逃がす */
 #sdone .sbox { pointer-events: auto; }
 #sdone[hidden] { display: none; }
@@ -308,6 +322,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
         <div class="setsec">セーブデータ</div>
         <div class="iorow"><button id="bExport" class="io" type="button">書き出す</button><button id="bImport" class="io" type="button">読み込む</button></div>
         <input id="fImport" type="file" accept=".json,application/json" hidden>
+        <div id="dlSec" hidden><div class="setsec">景色の保存（オフライン用）</div><div class="dlstat" id="dlStat"></div><button id="bDlAll" class="io" type="button">残りの景色をすべて保存</button></div>
         <div id="devTools" style="display:contents">
         <div class="setsec">動作確認用</div>
         <button id="bFast" class="test" type="button">今の工程をすぐ完成させる</button>
@@ -318,6 +333,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
       </div>
     </div>
     <div id="toast" role="status" aria-live="polite"></div>
+    <div id="dlDlg" hidden><div class="dlbox" role="dialog" aria-labelledby="dlTitle"><b id="dlTitle"></b><p id="dlMsg"></p><div class="dlprog" id="dlProg" hidden><i></i><span></span></div><div class="dlbtns" id="dlBtns"></div></div></div>
     <div id="sdone" hidden>
       <div class="sbox" role="dialog" aria-labelledby="sdTitle">
         <div class="cdone">工程完了</div>
@@ -1034,12 +1050,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   const TIER_P = { SR: 0.05, R: 0.20, N: 0.75 };
   const sceneKey = S => S.file.replace(/^env\//, "").replace(/_[12]k\.png$/, "");
   const RARITY = SCENES.map(S => { const k = sceneKey(S); return RARE_IDS.SR.includes(k) ? "SR" : RARE_IDS.R.includes(k) ? "R" : "N"; });
-  let gold = null, revealWait = false; // 叩く前の確定演出が出ている玉なら "SR" か "R"
+  let gold = null, revealWait = false, cachedSet = null; // cachedSet: ホーム画面版で端末に保存済みの景色 // 叩く前の確定演出が出ている玉なら "SR" か "R"
   function pickScene(forceTier) {
     // まずレアリティを確率で決め、その中から選ぶ(持っている景色は1/3の出やすさ)
     let tier = forceTier;
     if (!tier) { let r = Math.random(); tier = "N"; for (const t of ["SR", "R", "N"]) { r -= TIER_P[t]; if (r < 0) { tier = t; break; } } }
-    const own = new Set(shelf.map(x => x.scene)), w = SCENES.map((_, i) => RARITY[i] !== tier ? 0 : own.has(i) ? 1 / 3 : 1);
+    const pool = i => !cachedSet || !cachedSet.size || cachedSet.has(i); // ホーム画面版: 端末に保存済みの景色から選ぶ
+    if (!forceTier && cachedSet && cachedSet.size) { // 保存済みが無いレアリティは外して、確率を割り直す
+      const has = t => RARITY.some((x, i) => x === t && pool(i)); if (!has(tier)) { const ts = ["SR", "R", "N"].filter(has); let tot = ts.reduce((a, t) => a + TIER_P[t], 0), r = Math.random() * tot; tier = ts[ts.length - 1]; for (const t of ts) { r -= TIER_P[t]; if (r < 0) { tier = t; break; } } } }
+    const own = new Set(shelf.map(x => x.scene)), w = SCENES.map((_, i) => RARITY[i] !== tier || !pool(i) ? 0 : own.has(i) ? 1 / 3 : 1);
     let sum = w.reduce((a, b) => a + b, 0), i = SCENES.length - 1;
     if (sum > 0) { let r = Math.random() * sum; for (let j = 0; j < w.length; j++) { r -= w[j]; if (r < 0) { i = j; break; } } }
     // 確定演出: SRは2回に1回、Rは5回に1回
@@ -1727,7 +1746,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
 
   $("cClose").onclick = () => {
     $("card").hidden = true;
-    if (cardMode === "new") { lift.to = 0; $("sdone").hidden = true; newBall(); lastTier = ""; setStageUI(); loadScene(pickScene()); invalidate(true, true); toast("棚に飾った。新しい塊を置いた"); }
+    if (cardMode === "new") { lift.to = 0; $("sdone").hidden = true; newBall(); lastTier = ""; setStageUI(); startScene(); invalidate(true, true); toast("棚に飾った。新しい塊を置いた"); }
   };
   const saveSettings = () => { try { localStorage.setItem("alumi-settings", JSON.stringify({ sound: opt.sound, vol: opt.vol, bgm: opt.bgm, bvol: opt.bvol })); } catch (e) {} };
   $("sndOn").checked = opt.sound; $("sndVol").value = Math.round(opt.vol * 100);
@@ -1787,7 +1806,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     const b = $("bDiscard");
     if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "もう一度押すと破棄（元に戻せない）"; armTm = setTimeout(disarm, 3000); return; }
     disarm(); $("settings").hidden = true; $("sdone").hidden = true; $("card").hidden = true; pending = false; lift.to = 0;
-    newBall(); lastTier = ""; setStageUI(); loadScene(pickScene()); invalidate(true, true); toast("破棄した。新しい塊を置いた");
+    newBall(); lastTier = ""; setStageUI(); startScene(); invalidate(true, true); toast("破棄した。新しい塊を置いた");
   };
   $("setClose").onclick = () => { $("settings").hidden = true; };
   $("settings").addEventListener("pointerdown", e => { if (e.target === $("settings")) $("settings").hidden = true; });
@@ -1819,13 +1838,62 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   setInterval(() => { if (AC && AC.state === "running" && !bgmNow && performance.now() - lastInput > 20000) AC.suspend().catch(() => {}); }, 5000);
   document.addEventListener("visibilitychange", () => { if (!AC) return; if (document.hidden) AC.suspend().catch(() => {}); else if (bgmNow) AC.resume().catch(() => {}); });
 
+  /* ---------- 景色の保存(ホーム画面版だけ) ----------
+     初回: まとめて(約110MB) か 最小限(10枚: SR1・R2・N7) を選ぶ。保存済みをすべて仕上げたら、新しい玉の時に続きを保存するか聞く */
+  const IS_PWA = !!window.__PWA, ACACHE = "alumi-assets-1", MB1 = 1.07;
+  const absURL = f => new URL(f, location.href).href;
+  async function scanCache() { try { const c = await caches.open(ACACHE), st = new Set(); await Promise.all(SCENES.map(async (S, i) => { if (await c.match(absURL(S.file))) st.add(i); })); cachedSet = st; } catch (e) { cachedSet = null; } dlStatus(); }
+  const uncached = () => SCENES.map((_, i) => i).filter(i => !cachedSet.has(i));
+  function pickMin(n) { // まだ保存していない景色から SR1・R2・残りN の割合で選ぶ(足りない分は他から)
+    const un = uncached(), out = [], take = (t, k) => { const c = un.filter(i => RARITY[i] === t && !out.includes(i)).sort(() => Math.random() - 0.5); out.push(...c.slice(0, k)); };
+    take("SR", 1); take("R", 2); take("N", n - out.length); if (out.length < n) out.push(...un.filter(i => !out.includes(i)).sort(() => Math.random() - 0.5).slice(0, n - out.length));
+    return out.slice(0, n);
+  }
+  let dlBusy = false;
+  async function dlScenes(ids, withBgm) {
+    if (dlBusy) return; dlBusy = true; const pr = $("dlProg"), bar = pr.firstChild, lab = pr.lastChild, urls = ids.map(i => [i, absURL(SCENES[i].file)]);
+    if (withBgm) for (const k in BGM) urls.push([-1, absURL(BGM[k])]);
+    pr.hidden = false; $("dlBtns").innerHTML = ""; addBtn("閉じる（裏で続ける）", () => $("dlDlg").hidden = true);
+    let done = 0, fail = 0; const c = await caches.open(ACACHE);
+    for (const [i, u] of urls) { try { if (!(await c.match(u))) { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) throw 0; await c.put(u, r); } if (i >= 0) cachedSet.add(i); } catch (e) { fail++; }
+      done++; bar.style.width = (done / urls.length * 100) + "%"; lab.textContent = done + " / " + urls.length; dlStatus(); }
+    dlBusy = false; pr.hidden = true;
+    if (fail) { $("dlTitle").textContent = "保存できなかった景色がある"; $("dlMsg").textContent = fail + " 個を保存できなかった。通信できる場所で、設定の『残りの景色をすべて保存』からやり直せる。"; $("dlBtns").innerHTML = ""; addBtn("閉じる", () => $("dlDlg").hidden = true, true); $("dlDlg").hidden = false; }
+    else { $("dlDlg").hidden = true; toast("景色を保存した(" + cachedSet.size + " / " + SCENES.length + ")"); }
+    if (stage === 0 && !cnt.hits && !pending) loadScene(pickScene()); // まだ叩いていない玉なら、保存した景色から選び直す
+  }
+  function addBtn(label, fn, main) { const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (main) b.className = "main"; b.onclick = fn; $("dlBtns").appendChild(b); }
+  function dlDialog(title, msg, btns) { $("dlTitle").textContent = title; $("dlMsg").textContent = msg; $("dlBtns").innerHTML = ""; $("dlProg").hidden = true; for (const [l, f, m] of btns) addBtn(l, f, m); $("dlDlg").hidden = false; }
+  function dlStatus() { if (!IS_PWA || !cachedSet) return; const left = SCENES.length - cachedSet.size; $("dlStat").textContent = "保存済み " + cachedSet.size + " / " + SCENES.length + (left ? "(残り約" + Math.round(left * MB1) + "MB)" : "(すべて保存済み)"); $("bDlAll").disabled = !left || dlBusy; }
+  function startScene() { // 新しい玉の景色を決める。ホーム画面版で、保存済みの景色をすべて仕上げていたら続きを保存するか聞く
+    loadScene(pickScene());
+    if (!IS_PWA || !cachedSet || !cachedSet.size || dlBusy) return; const un = uncached(); if (!un.length) return;
+    const own = new Set(shelf.map(x => x.scene)); if (![...cachedSet].every(i => own.has(i))) return;
+    const n = Math.min(10, un.length);
+    dlDialog("続きの景色を保存", "保存した景色はすべて仕上げた。まだ保存していない景色が " + un.length + " 枚ある。保存すると、新しい景色が出るようになる。",
+      [["次の " + n + " 枚を保存（約" + Math.round(n * MB1) + "MB）", () => dlScenes(pickMin(n)), true], ["残りすべてを保存（約" + Math.round(un.length * MB1) + "MB）", () => dlScenes(un, true)], ["今ある景色でもう一周する", () => $("dlDlg").hidden = true]]);
+  }
+  if (IS_PWA && "caches" in window) {
+    $("dlSec").hidden = false; $("dlSec").style.display = "contents";
+    $("bDlAll").onclick = () => { if (!cachedSet) return; $("settings").hidden = true; const un = uncached(); if (un.length) { dlDialog("残りの景色を保存", "Wi-Fi のある場所での保存がおすすめ。", []); dlScenes(un, true); } };
+    scanCache().then(() => {
+      let asked = false; try { asked = localStorage.getItem("alumi-dl-asked") === "1"; } catch (e) {}
+      if (cachedSet && !asked) {
+        const mark = () => { try { localStorage.setItem("alumi-dl-asked", "1"); } catch (e) {} };
+        const un = uncached();
+        if (un.length) dlDialog("景色の保存", "電波のない場所でも遊べるよう、景色を端末に保存する。Wi-Fi のある場所なら『まとめて保存』がおすすめ。あとから設定でも保存できる。",
+          [["まとめて保存（約" + Math.round(un.length * MB1 + 5) + "MB）", () => { mark(); dlScenes(un, true); }, true], ["最小限だけ保存（10枚・約" + Math.round(10 * MB1) + "MB）", () => { mark(); dlScenes(pickMin(10)); }]]);
+        else mark();
+      }
+    });
+  } else $("dlSec").hidden = true;
   /* ---------- 起動 ---------- */
   if (!load()) newBall();
   setStageUI(); if (pending) showStageDone(); resize(); invalidate(true, true);
   if (stage >= STAGES.length && cnt.done) setTimeout(() => openCard(currentItem(), "new"), 600); // 完成カードの途中で閉じていた場合
   loadScene(savedScene >= 0 && savedScene < SCENES.length ? savedScene : pickScene());
   if (window.claude && claude.use) cloudStart();
-  window.__dbg = { get hits() { return hits; }, hammerAt, polishAt, startStage, stageProgress, celebrate, opt, get shelf() { return shelf; }, get left() { return stageLeft; }, area, meanR, R, PGg, SHg, CRg, RH, NEED, get stage() { return stage; }, newBall, render: () => invalidate(true, true), view, loadScene, SCENES };
+  window.__dbg = { get hits() { return hits; }, get cachedSet() { return cachedSet; }, startScene, hammerAt, polishAt, startStage, stageProgress, celebrate, opt, get shelf() { return shelf; }, get left() { return stageLeft; }, area, meanR, R, PGg, SHg, CRg, RH, NEED, get stage() { return stage; }, newBall, render: () => invalidate(true, true), view, loadScene, SCENES };
 })();
 </script>
 
