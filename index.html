@@ -458,8 +458,70 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
         fn(j * G + i, Math.exp(-0.5 * d2));
       }
   }
+  // 磨く範囲: 表示する輪の内側。半径の80%までは均一にしっかり(濡れ跡もここに同じ強さで付く)、94%で0。輪が大きくなりマス目は輪に比べて細かいので、はみ出しは僅か
+  /* 進み(t)→艶。描画のぼけ具合(lv)は艶が0.8くらいまではどれも「くすんだ」見た目で差が出にくいので、
+     そこは最初の3割で一気に通り抜け、残り7割で「ぼけが減って景色が見えてくる」範囲をまっすぐ進める */
+  function shOf(t, s0, cap) {
+    const lv0 = Math.pow(Math.max(0, 1 - s0), 0.7) * 6.2, L1 = Math.min(2.5, lv0);
+    const lv = t < 0.3 ? lv0 + (L1 - lv0) * (t / 0.3) : L1 * (1 - (t - 0.3) / 0.7);
+    return Math.min(cap, 1 - Math.pow(Math.max(0, lv) / 6.2, 1 / 0.7));
+  }
+  function eachCellDisc(gx, gy, rb, fn) {
+    const r = Math.ceil(rb * 0.94);
+    for (let j = Math.max(0, Math.floor(gy) - r); j <= Math.min(G - 1, Math.ceil(gy) + r); j++)
+      for (let i = Math.max(0, Math.floor(gx) - r); i <= Math.min(G - 1, Math.ceil(gx) + r); i++) {
+        const u = Math.hypot(i - gx, j - gy) / rb; if (u >= 1) continue;
+        const k = clamp((u - 0.8) / 0.14, 0, 1); if (k < 1) fn(j * G + i, 1 - k * k * (3 - 2 * k));
+      }
+  }
   // 叩く: どこを叩いてもシワが潰れて梨地になる。縁の近くを叩いた時だけ輪郭も整う
   function onBall(wx, wy) { let th = Math.atan2(wy, wx); if (th < 0) th += TAU; return Math.hypot(wx, wy) / R[wi(Math.round(th / DT))] <= 1.2; }
+  /* 仕上がりの合図: 音と同じく「指の真下のマス」が100%なら星を光らせる。仕上がった場所は叩くたび・なぞる間ずっと光る(音が完成の音を出すのと同じ条件) */
+  let lastStar = 0;
+  // 叩く工程の仕上がり合図: 硬い面を叩いた時のように、火花が2方向(120〜180度離す)へ飛び散る
+  function sparkAt(x, y) {
+    // 指で下側が隠れるので、左上と右上へ飛ばす(真上から60〜95度ずつ左右。水平より少し下になることもあり、不自然にならない)
+    const now = performance.now(), deg = Math.PI / 180, sL = Math.random() < 0.5 ? 1 : -1;
+    const d0 = -Math.PI / 2 + sL * (25 + Math.random() * 45) * deg, d1 = -Math.PI / 2 - sL * (25 + Math.random() * 45) * deg, sp = []; // 真上から25〜70度
+    [d0, d1].forEach((dir, c) => { const n = c ? 3 : 4;
+      for (let i = 0; i < n; i++) { const a = dir + (Math.random() - 0.5) * 0.8, v = (c ? 185 : 225) + Math.random() * 110; sp.push({ a, v, life: 0.28 + Math.random() * 0.14 }); } });
+    hits.push({ spark: true, x, y, t: now, sp });
+  }
+  function drawSpark(h, el) { // el: 経過秒
+    const d = dpr, G2 = 700, r0 = 14;
+    ctx.save(); ctx.lineCap = "round";
+    for (const s of h.sp) { const u = el / s.life; if (u >= 1) continue;
+      const pos = tt => [Math.cos(s.a) * (r0 + s.v * tt), Math.sin(s.a) * (r0 + s.v * tt) + 0.5 * G2 * tt * tt];
+      if (s.chip) { const [px, py] = pos(el), f = 1 - u; ctx.globalCompositeOperation = "source-over";
+        ctx.save(); ctx.translate(h.x + px * d, h.y + py * d); ctx.rotate(s.rot + s.vr * el); ctx.fillStyle = "rgba(225,228,234," + 0.9 * f + ")"; ctx.strokeStyle = "rgba(40,42,48," + 0.7 * f + ")"; ctx.lineWidth = 0.8 * d;
+        const k = s.sz * d; ctx.beginPath(); ctx.moveTo(-k, -0.6 * k); ctx.lineTo(0.8 * k, -0.9 * k); ctx.lineTo(k, 0.5 * k); ctx.lineTo(-0.4 * k, 0.9 * k); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); continue; }
+      const [x1, y1] = pos(el), [x0, y0] = pos(Math.max(0, el - 0.055)), f = 1 - u * u;
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = "rgba(255,150,60," + 0.45 * f + ")"; ctx.lineWidth = 3.2 * d; ctx.beginPath(); ctx.moveTo(h.x + x0 * d, h.y + y0 * d); ctx.lineTo(h.x + x1 * d, h.y + y1 * d); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,226,170," + 0.8 * f + ")"; ctx.lineWidth = 1.4 * d; ctx.stroke(); }
+    ctx.restore();
+  }
+  let newDone = 0, firstDone = false; // newDone: 直前の磨きで新しく100%になったマス(+1) / firstDone: この工程で星を出したか
+  const cellWorld = q => { const k = 2 * GS * meanR() / G; return [((q % G) + 0.5 - G / 2) * k, (((q / G) | 0) + 0.5 - G / 2) * k]; };
+  // 磨けたエリアだけを、工程完了の時と同じ斜めの光の帯がときどき撫でていく(光った範囲=磨き終わった場所)
+  const areaSw = { t0: -1e9, next: 0 }, AREA_MS = 1100;
+  const swMask = document.createElement("canvas"); swMask.width = G; swMask.height = G; const swmx = swMask.getContext("2d", { willReadFrequently: true });
+  const swBuf = document.createElement("canvas"), swbx = swBuf.getContext("2d");
+  setInterval(() => {
+    if (document.hidden || stage < 1 || stage >= STAGES.length || pending || performance.now() - lastInput > 40000) return;
+    const md = swmx.createImageData(G, G), dd = md.data; let n = 0;
+    for (let q = 0; q < GG; q++) if (CNT[q] && PGg[q] >= 1) { dd[q * 4] = dd[q * 4 + 1] = dd[q * 4 + 2] = 255; dd[q * 4 + 3] = 255; n++; }
+    if (!n) return; swmx.putImageData(md, 0, 0); areaSw.t0 = performance.now(); invalidate(false, true);
+  }, 3200);
+  function starAt(x, y, gap, many) { const now = performance.now(); if (now - lastStar < gap) return; lastStar = now;
+    if (many) { // 一度きりの合図なので、周りに7つ(大小交互・少しずつ時間差)
+      const base = Math.random() * TAU;
+      for (let i = 0; i < 7; i++) { const big = i % 2 === 0; hits.push({ star: true, x, y, t: now + i * 55, sz: big ? 0.95 + Math.random() * 0.25 : 0.55 + Math.random() * 0.2, a: Math.random() * 0.6 - 0.3, dir: base + i * TAU / 7 + (Math.random() - 0.5) * 0.4, far: 0.8 + Math.random() * 0.6 }); }
+      return; }
+    // 大小2つを、120〜180度離れた向きに出す(片方が指に隠れてももう片方が見える)
+    const d0 = Math.random() * TAU, d1 = d0 + (Math.random() < 0.5 ? 1 : -1) * (TAU / 3 + Math.random() * TAU / 6);
+    hits.push({ star: true, x, y, t: now, sz: 1.05 + Math.random() * 0.2, a: Math.random() * 0.6 - 0.3, dir: d0, far: 0.9 + Math.random() * 0.4 });
+    hits.push({ star: true, x, y, t: now + 40, sz: 0.6 + Math.random() * 0.15, a: Math.random() * 0.6 - 0.3, dir: d1, far: 0.75 + Math.random() * 0.4 }); }
   function hammerAt(wx, wy) {
     const Rt = meanR(), d = Math.hypot(wx, wy); let th = Math.atan2(wy, wx); if (th < 0) th += TAU;
     const rho = d / R[wi(Math.round(th / DT))];
@@ -480,14 +542,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   function polishAt(wx, wy, dist) {
     const Rt = meanR(), d = Math.hypot(wx, wy); let th = Math.atan2(wy, wx); if (th < 0) th += TAU;
     if (d / R[wi(Math.round(th / DT))] > 1.12) return 0;
-    const g = GRITS[opt.grit], [gx, gy] = toGrid(wx, wy, Rt), rc = 0.085 / (2 * GS) * G, f = Math.min(dist / (0.085 * Rt), 3);
-    { const rr = Math.ceil(rc * 2.6) + 1; markCells(Math.floor(gx) - rr, Math.floor(gy) - rr, Math.ceil(gx) + rr, Math.ceil(gy) + rr); }
-    eachCell(gx, gy, rc, (q, w) => {
+    const g = GRITS[opt.grit], [gx, gy] = toGrid(wx, wy, Rt), rb = POLISH_BR * BR_DISC / (2 * GS) * G, f = Math.min(dist / (0.085 * Rt), 3);
+    { const rr = Math.ceil(rb) + 1; markCells(Math.floor(gx) - rr, Math.floor(gy) - rr, Math.ceil(gx) + rr, Math.ceil(gy) + rr); }
+    eachCellDisc(gx, gy, rb, (q, w) => {
       const a = w * f;
-      PGg[q] = Math.min(1.05, PGg[q] + POLISH_K * g.rate * a * opt.speed);
+      const b0 = PGg[q]; PGg[q] = Math.min(1.05, PGg[q] + POLISH_K * g.rate * a * opt.speed * (0.8 + 0.9 * Math.min(1, b0))); // 後半ほど進みを速く(終盤がだれないように) if (b0 < 1 && PGg[q] >= 1 && CNT[q]) newDone = q + 1;
       TRg[q] = Math.min(1, TRg[q] + 0.5 * w);
-      const t = Math.min(1, PGg[q]), e = 1 - Math.pow(1 - t, 1.6);
-      SHg[q] = S0g[q] + (g.cap - S0g[q]) * e;
+      SHg[q] = shOf(Math.min(1, PGg[q]), S0g[q], g.cap);
       HMg[q] = Math.min(HMg[q], 1 - Math.min(1, PGg[q] / 0.12)); // 磨き始めの1割ほどでハンマー痕が消えていく(最初の手応え)
     });
     return dist;
@@ -495,7 +556,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   // その場所の進み具合と艶(音の調整に使う)
   function cellAt(wx, wy) { const Rt = meanR(), [gx, gy] = toGrid(wx, wy, Rt), i = clamp(Math.round(gx), 0, G - 1), j = clamp(Math.round(gy), 0, G - 1); return j * G + i; }
   const pgAt = (wx, wy) => Math.min(1, PGg[cellAt(wx, wy)]), shAt = (wx, wy) => SHg[cellAt(wx, wy)];
-  const POLISH_K = 0.0009; // 磨きは叩きと同じくらいの時間で鏡面まで
+  // 磨く範囲を前の約7割に狭め、その分1か所が仕上がる速さを約2.2倍に(全体の手間はほぼ同じで、1か所ずつの変化が分かりやすい)
+  let pmT = 0; const POLISH_VMAX = 3.0; // 1秒あたり玉の半径の3.0倍まで(擦りやすいペースは水色のまま)
+  const POLISH_K = 0.0027, POLISH_BR = 0.06, BR_DISC = 4.0; // 磨く円の半径 = 玉の半径 × 0.06 × 4.0
   // 工程の進み: 玉の内側のマスの完了割合(叩く工程は縁の整い具合も含める)
   // 工程の進み: 玉の内側のマスの平均。ただし完了は「全部のマスが終わった時」だけ(取り残し1マスでも99.9%止まり)
   // 完了は「平均99.8%以上」かつ「どのマスも6割以上進んでいる」時。完了した瞬間に残りは仕上がった扱いにそろえる
@@ -514,6 +577,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     else { for (let q = 0; q < GG; q++) { PGg[q] = Math.max(PGg[q], 1); SHg[q] = 1; HMg[q] = 0; } }
   }
   function startStage(n) {
+    firstDone = false;
     fullBall = true; dirtyBall = true;
     stage = n; opt.grit = clamp(n - 1, 0, GRITS.length - 1);
     if (n >= 1) {
@@ -1104,7 +1168,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   const charge = { on: false, t0: 0 }, hl = { until: 0 }, hits = [], glint = { t0: -1e9, big: false };
   const hlc = document.createElement("canvas"); hlc.width = G; hlc.height = G; const hlx = hlc.getContext("2d", { willReadFrequently: true });
   const TOL = 0.08, CR_OK = 0.08, SH_DONE = 0.97; // 完成の基準: 縁のズレ±0.08mm以内、シワ0.08未満、艶0.97以上
-  const brushPt = { on: false, x: 0, y: 0 };
+  const brushPt = { on: false, x: 0, y: 0, fast: 0 };
   // 完成後は玉と背景を上へずらし、下のカードと重ならないようにする
   const lift = { cur: 0, to: 0, t: 0 };
   function liftForCard(el) {
@@ -1129,13 +1193,21 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     ctx.beginPath(); ctx.arc(x, y, (14 + 32 * e) * d, 0, TAU); ctx.stroke();
     if (t > 0.08) { const t2 = (t - 0.08) / 0.92, e2 = 1 - Math.pow(1 - t2, 3); ctx.strokeStyle = "rgba(255,240,215," + 0.28 * (1 - t2) + ")"; ctx.lineWidth = 1.1 * d;
       ctx.beginPath(); ctx.arc(x, y, (11 + 22 * e2) * d, 0, TAU); ctx.stroke(); }
-    if (t < 0.6) { const f = 1 - t / 0.6; ctx.strokeStyle = "rgba(255,236,200," + 0.55 * f + ")"; ctx.lineWidth = 1.3 * d;
-      for (const [a, k] of h.sp) { const r0 = (20 + 20 * e) * d * k, r1 = r0 + (6 + 8 * f) * d * k; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.stroke(); } }
-    ctx.globalCompositeOperation = "source-over";
-    const tt = t * 0.46;
-    for (const [vx, vy, rot, sz] of h.bits) { const px = x + vx * tt * d, py = y + (vy * tt + 420 * tt * tt) * d, a = (1 - t) * 0.7;
-      ctx.save(); ctx.translate(px, py); ctx.rotate(rot + t * 9); ctx.fillStyle = "rgba(225,232,238," + a + ")"; ctx.fillRect(-sz * d, -sz * 0.45 * d, 2 * sz * d, 0.9 * sz * d); ctx.restore(); }
+    // 光の筋と破片は、仕上がった場所の合図(火花)だけに使う。通常は円だけにして見分けやすくする
     ctx.restore();
+  }
+  // 仕上がりの星: ふわっと膨らんで少し回り、すっと消える。4本の光の筋と柔らかい光
+  function drawStar(h, t) {
+    if (t <= 0) return; // 2つ目は少し遅れて出る
+    const d = dpr, pop = t < 0.25 ? 1 - Math.pow(1 - t / 0.25, 3) : 1 - Math.pow((t - 0.25) / 0.75, 1.6), R = 15 * d * h.sz * (0.6 + 0.4 * pop), al = Math.max(0, pop);
+    const dd = (34 + 46 * (1 - Math.pow(1 - t, 2.2))) * d * h.far; // 指に隠れないよう、指の周りのランダムな方向に現れてふわっと飛んでいく
+    ctx.save(); ctx.translate(h.x + Math.cos(h.dir) * dd, h.y + Math.sin(h.dir) * dd); ctx.rotate(h.a + t * 0.5); ctx.globalCompositeOperation = "lighter";
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.9); g.addColorStop(0, "rgba(255,214,150," + 0.28 * al + ")"); g.addColorStop(1, "rgba(255,200,130,0)"); // 白く飛ばないよう、薄い金色で
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 0.9, 0, TAU); ctx.fill();
+    ctx.fillStyle = "rgba(255,228,175," + 0.7 * al + ")"; ctx.beginPath();
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, L = i % 2 ? R * 0.7 : R, w = R * 0.13;
+      ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a - Math.PI / 4) * w, Math.sin(a - Math.PI / 4) * w); ctx.lineTo(Math.cos(a) * L, Math.sin(a) * L); ctx.lineTo(Math.cos(a + Math.PI / 4) * w, Math.sin(a + Math.PI / 4) * w); ctx.closePath(); }
+    ctx.fill(); ctx.restore();
   }
   function drawScene() {
     const nw = performance.now(), dt = Math.min(0.1, (nw - (lift.t || nw)) / 1000); lift.t = nw;
@@ -1193,15 +1265,34 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
         ctx.restore();
       }
     }
+    // 磨けたエリアの光の帯
+    const at = (now - areaSw.t0) / AREA_MS;
+    if (at >= 0 && at < 1) {
+      const Rt = meanR(), [x0, y0] = toScr(-GS * Rt, -GS * Rt), sz = 2 * GS * Rt * s, bs = Math.max(8, Math.round(sz / 2));
+      if (swBuf.width !== bs) { swBuf.width = bs; swBuf.height = bs; }
+      const k = bs / sz, bcx = (cx - x0) * k, bcy = (cy - y0) * k, br = rm * k;
+      const sweep = at, bx = bcx + (sweep * 2.6 - 1.3) * br, bw = br * 0.4, ga = 0.5 * Math.sin(Math.PI * Math.min(1, at * 1.05));
+      swbx.globalCompositeOperation = "source-over"; swbx.clearRect(0, 0, bs, bs);
+      const lg = swbx.createLinearGradient(bx - bw, bcy - bw * 0.6, bx + bw, bcy + bw * 0.6);
+      lg.addColorStop(0, "rgba(255,248,232,0)"); lg.addColorStop(0.5, "rgba(255,248,232," + ga + ")"); lg.addColorStop(1, "rgba(255,248,232,0)");
+      swbx.fillStyle = lg; swbx.fillRect(0, 0, bs, bs);
+      swbx.globalCompositeOperation = "destination-in"; swbx.imageSmoothingEnabled = true; swbx.drawImage(swMask, 0, 0, bs, bs);
+      ctx.save(); ctx.beginPath();
+      for (let i = 0; i <= N; i += 4) { const a = i * DT, rr = R[i % N]; const [px, py] = toScr(rr * Math.cos(a), rr * Math.sin(a)); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+      ctx.clip(); ctx.globalCompositeOperation = "lighter"; ctx.imageSmoothingEnabled = true; ctx.drawImage(swBuf, x0, y0, sz, sz); ctx.restore();
+    }
     // 叩いた所に広がる輪
     for (let k = hits.length - 1; k >= 0; k--) {
-      const h = hits[k], t = (now - h.t) / (h.dust ? 500 : 460); if (t >= 1) { hits.splice(k, 1); continue; }
+      const h = hits[k], t = (now - h.t) / (h.spark ? 520 : h.star ? 750 : h.dust ? 500 : 460); if (t >= 1) { hits.splice(k, 1); continue; }
+      if (h.spark) { drawSpark(h, (now - h.t) / 1000); continue; }
+      if (h.star) { drawStar(h, t); continue; }
       if (h.dust) { ctx.fillStyle = "rgba(220,230,240," + (1 - t) * 0.7 + ")"; ctx.beginPath(); ctx.arc(h.x + h.dx * t * dpr, h.y + h.dy * t * dpr, 1.4 * dpr, 0, TAU); ctx.fill(); continue; } // 削りかす
       drawImpact(h, t);
     }
     if (brushPt.on) {
-      ctx.save(); ctx.strokeStyle = "#8fd0e6"; ctx.globalAlpha = .7; ctx.lineWidth = 1.5 * dpr;
-      ctx.beginPath(); ctx.arc(brushPt.x, brushPt.y, Math.max(opt.head * s, 4 * dpr), 0, TAU); ctx.stroke(); ctx.restore();
+      const fz = clamp(brushPt.fast || 0, 0, 1), mix = (a, b) => Math.round(a + (b - a) * fz); // 速すぎる時は水色→くすんだ橙、線も細く
+      ctx.save(); ctx.strokeStyle = "rgb(" + mix(143, 214) + "," + mix(208, 140) + "," + mix(230, 80) + ")"; ctx.globalAlpha = .7 - 0.2 * fz; ctx.lineWidth = (1.5 + 1.2 * (1 - fz)) * dpr * 0.75;
+      ctx.beginPath(); ctx.arc(brushPt.x, brushPt.y, Math.max(POLISH_BR * BR_DISC * meanR() * s, 4 * dpr), 0, TAU); ctx.stroke(); ctx.restore();
     }
   }
   let dpr = 1;
@@ -1209,7 +1300,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   function frame() { raf = 0; const now0 = performance.now();
     { const now = performance.now(), dtt = Math.min(0.1, (now - (trLast || now)) / 1000); trLast = now; let any = false;
       if (dtt > 0) { const k = Math.exp(-dtt / 0.45); let i0 = G, j0 = G, i1 = -1, j1 = -1; for (let q = 0; q < GG; q++) { const tv = TRg[q]; if (tv === 0) continue; if (tv > 0.012) { TRg[q] = tv * k; any = true; } else TRg[q] = 0; const i = q % G, j = (q / G) | 0; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }
-        if (i1 >= 0) markCells(i0, j0, i1, j1); } trAny = any; } if (dirtyBall && now0 - lastRB < 32) { raf = requestAnimationFrame(frame); return; } if (dirtyBall) { lastRB = now0; renderBall(); } drawScene(); if (dirtyUI) updateUI(); if (lift.cur !== lift.to || trAny || hits.length || performance.now() < hl.until || performance.now() - glint.t0 < GLINT_MS) raf = requestAnimationFrame(frame); }
+        if (i1 >= 0) markCells(i0, j0, i1, j1); } trAny = any; } if (dirtyBall && now0 - lastRB < 32) { raf = requestAnimationFrame(frame); return; } if (dirtyBall) { lastRB = now0; renderBall(); } drawScene(); if (dirtyUI) updateUI(); if (lift.cur !== lift.to || trAny || hits.length || (now0 - areaSw.t0) < AREA_MS || performance.now() < hl.until || performance.now() - glint.t0 < GLINT_MS) raf = requestAnimationFrame(frame); }
   let dustLast = 0, glitTm = 0, lastInput = performance.now(), lastRB = 0;
   function dustTick(now) { dustRaf = 0; if (document.hidden || !$("shelf").hidden || now - lastInput > 40000) return; dustRaf = requestAnimationFrame(dustTick); if (now - dustLast < 50) return; dustLast = now; drawDust(now); }
   // 埃は1秒に20回だけ動かし、40秒触らなければ止めて休む。触ればまた動き出す
@@ -1502,7 +1593,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     if (stage >= STAGES.length || pending) return;
     if (stage === 0) { // 叩く: 指を置くたびに1発(2本指で交互に叩いてもよい)
       const [wx, wy] = toWorld(x, y);
-      if (hammerAt(wx, wy)) { cnt.hits++; touchWork(); hits.push({ x, y, t: performance.now() }); invalidate(true, true); }
+      const pb = pgAt(wx, wy); if (hammerAt(wx, wy)) { if (pgAt(wx, wy) >= 1) sparkAt(x, y); cnt.hits++; touchWork(); hits.push({ x, y, t: performance.now() }); invalidate(true, true); }
       return;
     }
     if (ptrs.size >= 2) return;
@@ -1516,9 +1607,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     brushPt.x = x; brushPt.y = y;
     if (dist > 0.01) {
       const step = 0.11 * meanR() * 0.5, steps = Math.max(1, Math.ceil(dist / step));
-      for (let i = 1; i <= steps; i++) { const t = i / steps; cnt.dist += polishAt(last[0] + (now[0] - last[0]) * t, last[1] + (now[1] - last[1]) * t, dist / steps); }
+      // 急いで擦っても得をしないように: POLISH_VMAXより速く擦っても、進み具合は増えない
+      const tN = performance.now(), dtm = pmT && tN - pmT < 150 ? Math.max(0.004, (tN - pmT) / 1000) : 0.016; pmT = tN;
+      const cap = POLISH_VMAX * meanR() * dtm, eff = Math.min(dist, cap);
+      brushPt.fast = brushPt.fast * 0.7 + (dist > cap * 1.1 ? 0.3 : 0); // 速すぎ: 輪の色で知らせる(なめらかに切り替え)
+      for (let i = 1; i <= steps; i++) { const t = i / steps, px = last[0] + (now[0] - last[0]) * t, py = last[1] + (now[1] - last[1]) * t; cnt.dist += polishAt(px, py, eff / steps); }
+      if (newDone && !firstDone && stage === STAGES.length - 1) { firstDone = true; const [sx, sy] = toScr(...cellWorld(newDone - 1)); starAt(sx, sy, 0, true); } newDone = 0; // 最後の鏡面仕上げで、初めて磨き切った場所ができた時だけ星
       last = now; touchWork(); scrub(dist * 0.012, shAt(now[0], now[1])); if (Math.random() < 0.5) hits.push({ x, y, t: performance.now(), dust: true, dx: (Math.random() - 0.5) * 30, dy: (Math.random() - 0.5) * 30 }); invalidate(false, true);
-    } else invalidate(false, false);
+    } else { brushPt.fast *= 0.7; invalidate(false, false); }
   });
   function endPtr(ev) {
     if (!ptrs.has(ev.pointerId)) return;
@@ -1628,7 +1724,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   if (stage >= STAGES.length && cnt.done) setTimeout(() => openCard(currentItem(), "new"), 600); // 完成カードの途中で閉じていた場合
   loadScene(savedScene >= 0 && savedScene < SCENES.length ? savedScene : pickScene());
   if (window.claude && claude.use) cloudStart();
-  window.__dbg = { hammerAt, polishAt, startStage, stageProgress, celebrate, opt, get shelf() { return shelf; }, get left() { return stageLeft; }, area, meanR, R, PGg, SHg, CRg, RH, NEED, get stage() { return stage; }, newBall, render: () => invalidate(true, true), view, loadScene, SCENES };
+  window.__dbg = { get hits() { return hits; }, hammerAt, polishAt, startStage, stageProgress, celebrate, opt, get shelf() { return shelf; }, get left() { return stageLeft; }, area, meanR, R, PGg, SHg, CRg, RH, NEED, get stage() { return stage; }, newBall, render: () => invalidate(true, true), view, loadScene, SCENES };
 })();
 </script>
 
