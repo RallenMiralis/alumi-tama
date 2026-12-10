@@ -1864,7 +1864,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   }
   function addBtn(label, fn, main) { const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (main) b.className = "main"; b.onclick = fn; $("dlBtns").appendChild(b); }
   function dlDialog(title, msg, btns) { $("dlTitle").textContent = title; $("dlMsg").textContent = msg; $("dlBtns").innerHTML = ""; $("dlProg").hidden = true; for (const [l, f, m] of btns) addBtn(l, f, m); $("dlDlg").hidden = false; }
-  function dlStatus() { if (!IS_PWA || !cachedSet) return; const left = SCENES.length - cachedSet.size; $("dlStat").textContent = "保存済み " + cachedSet.size + " / " + SCENES.length + (left ? "(残り約" + Math.round(left * MB1) + "MB)" : "(すべて保存済み)"); $("bDlAll").disabled = !left || dlBusy; }
+  function dlStatus() { if (!IS_PWA || !cachedSet) return; const left = SCENES.length - cachedSet.size; $("dlStat").textContent = "保存済み " + cachedSet.size + " / " + SCENES.length + (left ? "(残り約" + Math.round(left * MB1) + "MB)" : "(すべて保存済み)"); $("bDlAll").disabled = !left || dlBusy; $("dlSec").hidden = !left; } /* すべて保存できたら設定から消す */
   function startScene() { // 新しい玉の景色を決める。ホーム画面版で、保存済みの景色をすべて仕上げていたら続きを保存するか聞く
     loadScene(pickScene());
     if (!IS_PWA || !cachedSet || !cachedSet.size || dlBusy) return; const un = uncached(); if (!un.length) return;
@@ -1874,7 +1874,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
       [[n + "枚追加（約" + Math.round(n * MB1) + "MB）", () => dlScenes(pickMin(n)), true], ["残りすべて追加（約" + Math.round(un.length * MB1) + "MB）", () => dlScenes(un, true)]]);
   }
   if (IS_PWA && "caches" in window) {
-    $("dlSec").hidden = false; $("dlSec").style.display = "contents";
+    $("dlSec").style.display = "contents"; // 表示するかは保存状況を調べてから(dlStatus)
     $("bDlAll").onclick = () => { if (!cachedSet) return; $("settings").hidden = true; const un = uncached(); if (un.length) { dlDialog("残りの景色を追加", "Wi-Fi のある場所での追加がおすすめです。", []); dlScenes(un, true); } };
     scanCache().then(() => {
       let asked = false; try { asked = localStorage.getItem("alumi-dl-asked") === "1"; } catch (e) {}
