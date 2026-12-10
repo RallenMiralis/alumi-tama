@@ -10,6 +10,9 @@
 <link rel="icon" href="icon-192.png">
 <style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:#06080d}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#06080d}img{max-width:100%}[hidden]{display:none!important}
 #upd{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;border:1px solid rgba(201,168,106,.6);background:#141a26;color:#ead7a4;border-radius:20px;padding:10px 18px;font:600 13px -apple-system,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.5)}</style>
+<style>#devTools{display:none!important}</style>
+<script>/* ホーム画面版: 動作確認用ボタンは隠す。リセット番号が変わった時だけ、進行中の玉と棚を一度消す(設定は残す) */
+try{if(localStorage.getItem("alumi-reset")!=="2"){localStorage.removeItem("alumi-tama-v4");localStorage.removeItem("alumi-shelf-v1");localStorage.setItem("alumi-reset","2");}}catch(e){}</script>
 </head><body>
 <title>アルミ玉工房</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -303,11 +306,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
         <div class="setsec">セーブデータ</div>
         <div class="iorow"><button id="bExport" class="io" type="button">書き出す</button><button id="bImport" class="io" type="button">読み込む</button></div>
         <input id="fImport" type="file" accept=".json,application/json" hidden>
+        <div id="devTools" style="display:contents">
         <div class="setsec">動作確認用</div>
         <button id="bFast" class="test" type="button">今の工程をすぐ完成させる</button>
         <div class="iorow"><button id="bGoldS" class="io" type="button">確定演出 SR</button><button id="bGoldR" class="io" type="button">確定演出 R</button></div>
         <button id="bDemo" class="test" type="button">棚に見本を追加する（SR・R・N 2つずつ／保存される）</button>
         <div class="iorow"><button id="bFinN" class="io" type="button">完成 N＋棚へ</button><button id="bFinR" class="io" type="button">完成 R＋棚へ</button><button id="bFinSR" class="io" type="button">完成 SR＋棚へ</button></div>
+        </div>
       </div>
     </div>
     <div id="toast" role="status" aria-live="polite"></div>
