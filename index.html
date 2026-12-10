@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="アルミ玉工房">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <link rel="icon" href="icon-192.png">
 <style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:#06080d}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#06080d}img{max-width:100%}[hidden]{display:none!important}
 #upd{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;border:1px solid rgba(201,168,106,.6);background:#141a26;color:#ead7a4;border-radius:20px;padding:10px 18px;font:600 13px -apple-system,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.5)}</style>
@@ -1893,7 +1893,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   if (stage >= STAGES.length && cnt.done) setTimeout(() => openCard(currentItem(), "new"), 600); // 完成カードの途中で閉じていた場合
   loadScene(savedScene >= 0 && savedScene < SCENES.length ? savedScene : pickScene());
   if (window.claude && claude.use) cloudStart();
-  window.__dbg = { get hits() { return hits; }, get cachedSet() { return cachedSet; }, startScene, hammerAt, polishAt, startStage, stageProgress, celebrate, opt, get shelf() { return shelf; }, get left() { return stageLeft; }, area, meanR, R, PGg, SHg, CRg, RH, NEED, get stage() { return stage; }, newBall, render: () => invalidate(true, true), view, loadScene, SCENES };
+  window.__dbg = { get hits() { return hits; }, loadScene, lift, get SCENES() { return SCENES; }, get RARITY() { return RARITY; }, get cachedSet() { return cachedSet; }, startScene, hammerAt, polishAt, startStage, stageProgress, celebrate, opt, get shelf() { return shelf; }, get left() { return stageLeft; }, area, meanR, R, PGg, SHg, CRg, RH, NEED, get stage() { return stage; }, newBall, render: () => invalidate(true, true), view, loadScene, SCENES };
 })();
 </script>
 
