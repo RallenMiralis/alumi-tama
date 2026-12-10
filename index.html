@@ -75,7 +75,18 @@ header.gauge { flex: 1; min-width: 0; margin: 0 8px; display: flex; flex-directi
 .shead b { font-size: 15px; letter-spacing: .1em; }
 .shead span { font: 12px var(--f-num); color: var(--muted); }
 .sgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: center; width: var(--sgw, auto); touch-action: pan-y; gap: 3px; padding: 3px; margin: 5px; border-radius: 12px; background: #020309;
-  box-shadow: 0 0 0 1px rgba(201,168,106,.55), 0 0 0 4px #0a0d18, 0 0 0 5px rgba(201,168,106,.32), 0 18px 40px rgba(0,0,0,.75); }
+  box-shadow: 0 0 0 1px rgba(201,168,106,.55), 0 0 0 4px #0a0d18, 0 0 0 5px rgba(201,168,106,.32), 0 18px 40px rgba(0,0,0,.75); position: relative; }
+/* レアリティごとの箱: 外枠だけ色を変える(中の区画とプレートは共通) */
+.sgrid.box-R { box-shadow: 0 0 0 1px rgba(226,232,238,.8), 0 0 0 4px #0b0e14, 0 0 0 5.5px rgba(200,208,216,.6), 0 0 18px rgba(200,214,228,.12), 0 18px 40px rgba(0,0,0,.75); }
+.sgrid.box-SR { box-shadow: 0 0 0 1.5px rgba(246,212,120,.95), 0 0 0 4px #120d04, 0 0 0 6px rgba(232,190,90,.8), 0 0 26px rgba(244,204,104,.22), 0 18px 40px rgba(0,0,0,.75); }
+.sgrid .gem { position: absolute; z-index: 4; width: 9px; height: 9px; transform: rotate(45deg); border-radius: 1px; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #b8ecff 25%, #3b8fc8 62%, #12395a); box-shadow: 0 0 0 1.2px #d4ab52, 0 0 0 2px rgba(40,28,6,.85), 0 0 8px rgba(150,220,255,.6); }
+.sgrid .gem.tl { left: -9px; top: -9px; } .sgrid .gem.tr { right: -9px; top: -9px; } .sgrid .gem.bl { left: -9px; bottom: -9px; } .sgrid .gem.br { right: -9px; bottom: -9px; }
+.stabs { align-self: center; display: flex; gap: 6px; margin-top: 2px; }
+.stabs button { min-width: 84px; height: 32px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: var(--muted); font: 600 12px var(--f-num); letter-spacing: .06em; cursor: pointer; }
+.stabs button[aria-pressed="true"].SR { color: #3a2a06; border-color: transparent; background: linear-gradient(135deg, #fff1bf, #e2b54a 50%, #fbe08a); }
+.stabs button[aria-pressed="true"].R { color: #1c2126; border-color: transparent; background: linear-gradient(135deg, #f4f7fa, #b9c3cc 55%, #e9eef2); }
+.stabs button[aria-pressed="true"].N { color: #2b2210; border-color: transparent; background: linear-gradient(180deg, #c9b88c, #97835a); }
 .sitem, .sslot { position: relative; aspect-ratio: 1; border: 0; border-radius: 14px; padding: 0; overflow: hidden; display: grid; place-items: center;
   background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .08 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"), radial-gradient(ellipse 90% 80% at 45% 30%, rgba(120,140,210,.14), transparent 70%), radial-gradient(circle at 50% 42%, rgba(0,0,0,.55) 0 30%, transparent 46%), linear-gradient(165deg, #161d38, #0c1124 60%, #060914);
   box-shadow: inset 0 2px 2px rgba(255,255,255,.06), inset 0 -6px 10px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.45); }
@@ -96,6 +107,17 @@ header.gauge { flex: 1; min-width: 0; margin: 0 8px; display: flex; flex-directi
 .sitem .pl.brass i{background:radial-gradient(circle at 35% 30%,#d8c9a0,#7c6a44 60%,#4a3d22);box-shadow:0 0 0 .5px rgba(30,22,8,.7),0 .5px .5px rgba(0,0,0,.5)}
 .sitem .pl.old1 .face{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='40'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.09 .25' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 0.18  0 0 0 0 0.18  0 0 0 0 0.18  0 0 0 1.0 -.3'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"), radial-gradient(ellipse 60% 70% at 50% 45%,rgba(230,215,170,.14),transparent 70%), radial-gradient(ellipse 120% 160% at 50% 50%,transparent 42%,rgba(30,20,6,.5)), repeating-linear-gradient(90deg,rgba(255,255,255,.03) 0 1px,rgba(0,0,0,.03) 1px 2px,transparent 2px 3px), linear-gradient(180deg,#ad9a6c,#97835a 50%,#8a7750)}
 .sitem .pl.old1 .face{box-shadow:inset 0 0 3px 1px rgba(28,18,5,.45),inset 0 -2px 3px rgba(28,18,5,.35)}
+/* ネームプレートは箱に合わせる: R 銀 / SR 磨いた金 */
+.sgrid.box-R .sitem .pl .rim{background:linear-gradient(180deg,#e6eaee,#9aa2aa 40%,#5f666e)}
+.sgrid.box-R .sitem .pl .side{background:#30353a!important}
+.sgrid.box-R .sitem .pl .face{background:radial-gradient(ellipse 60% 70% at 50% 45%,rgba(255,255,255,.22),transparent 70%), radial-gradient(ellipse 120% 160% at 50% 50%,transparent 42%,rgba(20,24,30,.45)), repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,rgba(0,0,0,.04) 1px 2px,transparent 2px 3px), linear-gradient(180deg,#cfd4d9,#b3b9bf 50%,#9ea4ab);box-shadow:inset 0 0 3px 1px rgba(20,24,30,.35),inset 0 -2px 3px rgba(20,24,30,.25)}
+.sgrid.box-R .sitem .pl b{color:#20252a;text-shadow:0 .7px 0 rgba(240,244,248,.45)}
+.sgrid.box-R .sitem .pl i{background:radial-gradient(circle at 35% 30%,#f2f4f6,#8d949b 60%,#4d5359);box-shadow:0 0 0 .5px rgba(15,18,22,.7),0 .5px .5px rgba(0,0,0,.5)}
+.sgrid.box-SR .sitem .pl .rim{background:linear-gradient(180deg,#fff0b8,#d6a840 40%,#7a5512)}
+.sgrid.box-SR .sitem .pl .side{background:#3d2a08!important}
+.sgrid.box-SR .sitem .pl .face{background:radial-gradient(ellipse 60% 70% at 50% 45%,rgba(255,246,200,.32),transparent 70%), radial-gradient(ellipse 120% 160% at 50% 50%,transparent 42%,rgba(60,38,4,.45)), repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,rgba(0,0,0,.04) 1px 2px,transparent 2px 3px), linear-gradient(180deg,#f0d27a,#dcb24c 50%,#c89a34);box-shadow:inset 0 0 3px 1px rgba(60,38,4,.35),inset 0 -2px 3px rgba(60,38,4,.28)}
+.sgrid.box-SR .sitem .pl b{color:#3a2706;text-shadow:0 .7px 0 rgba(255,240,190,.5)}
+.sgrid.box-SR .sitem .pl i{background:radial-gradient(circle at 35% 30%,#fff3c4,#c49434 60%,#6a4a0e);box-shadow:0 0 0 .5px rgba(40,26,4,.7),0 .5px .5px rgba(0,0,0,.5)}
 .sitem:active { filter: brightness(1.15); }
 .scount { position: absolute; top: 7px; right: 8px; z-index: 3; font: 700 12px var(--f-num); font-style: normal; color: #ead7a4; padding: 2px 7px; border-radius: 10px; background: rgba(6,8,14,.72); border: 1px solid rgba(201,168,106,.45); }
 .sslot.none { opacity: .35; }
@@ -157,6 +179,15 @@ h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .06em; }
 .cbox { width: 100%; max-width: 728px; background: rgba(20,25,28,.97); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 14px; padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 6px; }
 .cdone { font-size: 11px; letter-spacing: .2em; color: var(--done); }
 .cdone.isnew { color: #f2d48a; font-weight: 700; }
+.crow { display: flex; align-items: center; gap: 8px; }
+.rbadge { font-size: 10px; font-weight: 700; letter-spacing: .12em; padding: 2px 7px 1px; border-radius: 4px; line-height: 1.4; }
+.rbadge[hidden] { display: none; }
+.rbadge.R { color: #1c2126; background: linear-gradient(135deg, #f4f7fa, #b9c3cc 55%, #e9eef2); }
+.cbox.r-R { border-color: rgba(214,224,232,.75); box-shadow: 0 0 16px rgba(200,215,230,.18); }
+.rbadge.SR { color: #3a2a06; background: linear-gradient(135deg, #fff1bf, #e2b54a 50%, #fbe08a); box-shadow: 0 0 10px rgba(240,200,90,.45); }
+.cbox.r-SR { border-color: rgba(242,206,110,.95); background: linear-gradient(160deg, rgba(60,48,22,.97), rgba(22,24,26,.97) 45%, rgba(40,32,16,.97)); box-shadow: 0 0 26px rgba(244,204,104,.45), 0 0 60px rgba(240,190,90,.16), inset 0 0 0 1px rgba(255,232,170,.3), inset 0 0 22px rgba(255,214,120,.12); position: relative; overflow: hidden; }
+.cbox.r-SR::before { content: ""; position: absolute; inset: -40% auto -40% -60%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,236,180,.3), transparent); transform: skewX(-18deg); animation: cshine 4s ease-in-out .2s infinite both; pointer-events: none; will-change: transform; }
+@keyframes cshine { 0% { transform: translateX(0) skewX(-18deg); } 40%, 100% { transform: translateX(480%) skewX(-18deg); } } /* 4秒ごとに光が走る(位置だけ動かすので軽い) */
 .cbox h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: .04em; }
 .cplace { font-size: 12px; color: var(--muted); }
 .cbox p { margin: 4px 0 2px; font-size: 13px; line-height: 1.7; }
@@ -183,7 +214,7 @@ h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .06em; }
 .gear { margin-left: auto; }
 #settings { position: absolute; inset: 0; z-index: 6; background: rgba(10,13,15,.45); display: flex; align-items: flex-start; justify-content: flex-end; padding: 62px 8px 8px; }
 #settings[hidden] { display: none; }
-.setbox { width: min(300px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.setbox { width: min(300px, 100%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
 .sethead { display: flex; align-items: center; justify-content: space-between; }
 .sethead b { font-size: 14px; letter-spacing: .1em; }
 .sethead button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--fg); font-size: 16px; cursor: pointer; }
@@ -194,7 +225,7 @@ h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .06em; }
 .setbox .row small { font-size: 11px; color: var(--muted); grid-column: 2; grid-row: 1; }
 .setbox input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--polish); }
 .setsec { margin-top: 4px; font-size: 11px; color: var(--muted); letter-spacing: .1em; border-top: 1px solid var(--line); padding-top: 10px; }
-.iorow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.iorow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .setbox .io { height: 40px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--fg); font: 500 13px var(--f-ui); cursor: pointer; }
 .setbox .io.armed { background: rgba(200,70,60,.85); border-color: transparent; color: #fff; font-weight: 700; font-size: 12px; }
 .setbox .danger { height: 40px; border-radius: 8px; border: 1px solid rgba(230,120,110,.45); background: transparent; color: #e8a49c; font: 500 13px var(--f-ui); cursor: pointer; transition: background .15s; }
@@ -274,6 +305,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
         <input id="fImport" type="file" accept=".json,application/json" hidden>
         <div class="setsec">動作確認用</div>
         <button id="bFast" class="test" type="button">今の工程をすぐ完成させる</button>
+        <div class="iorow"><button id="bGoldS" class="io" type="button">確定演出 SR</button><button id="bGoldR" class="io" type="button">確定演出 R</button></div>
+        <button id="bDemo" class="test" type="button">棚に見本を追加する（SR・R・N 2つずつ／保存される）</button>
+        <div class="iorow"><button id="bFinN" class="io" type="button">完成 N＋棚へ</button><button id="bFinR" class="io" type="button">完成 R＋棚へ</button><button id="bFinSR" class="io" type="button">完成 SR＋棚へ</button></div>
       </div>
     </div>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -287,12 +321,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     </div>
     <div id="shelf" hidden>
       <div class="shead"><b>完成棚</b><span id="shCount"></span></div>
+      <div class="stabs" id="stabs"><button type="button" class="SR" data-t="SR"></button><button type="button" class="R" data-t="R"></button><button type="button" class="N" data-t="N"></button></div>
       <div class="sgrid" id="sgrid"></div>
       <div class="spager" id="spager"><button id="spPrev" type="button" aria-label="前のページ"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="spNum"></span><button id="spNext" type="button" aria-label="次のページ"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     </div>
     <div id="card" hidden>
       <div class="cbox" role="dialog" aria-labelledby="cTitle">
-        <div class="cdone" id="cDone">完成</div>
+        <div class="crow"><span class="rbadge" id="cRare" hidden></span><div class="cdone" id="cDone">完成</div></div>
         <h2 id="cTitle"></h2>
         <div class="cplace" id="cPlace"></div>
         <p id="cFact"></p>
@@ -803,13 +838,16 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
       ENV = buildLevels(base, w, h); ROT = S.rot; sceneIdx = i;
       syncScene();
       buildBackdrop(); invalidate(true, false); scheduleSave();
-    } catch (e) { /* 読めなければスタジオ照明のまま */ }
+      if (revealWait) { revealWait = false; setTimeout(revealGold, 300); }
+    } catch (e) { /* 読めなければスタジオ照明のまま */ if (revealWait) { revealWait = false; setTimeout(revealGold, 300); } }
   }
   function syncScene() {}
   // 完成カード。mode "new" = 仕上げた直後(棚に飾って次の塊へ) / 棚から開いた時は閉じるだけ
   let cardMode = "view", parked = null, parkedIt = null;
   function openCard(it, mode) {
     cardMode = mode; if (mode === "new") parkedIt = it;
+    { const rt = RARITY[it.scene] || "N", rb = $("cRare"); rb.hidden = rt === "N"; rb.textContent = rt; rb.className = "rbadge " + rt;
+      const cb = $("card").querySelector(".cbox"); cb.classList.remove("r-SR", "r-R"); void cb.offsetWidth; if (rt !== "N") cb.classList.add("r-" + rt); }
     $("cTitle").textContent = it.name; $("cPlace").textContent = it.place || ""; $("cFact").textContent = it.fact || "";
     $("cStats").textContent = (it.date ? it.date + " ・ " : "") + "打撃 " + it.hits + " 回 ・ 磨いた距離 " + (it.dist / 1000).toFixed(1) + "m ・ 作業 " + fmtWork(it.work);
     $("cClose").textContent = mode === "new" ? "棚に飾って次へ" : "閉じる";
@@ -937,8 +975,18 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     shelf.forEach(it => { const k = it.scene != null && it.scene >= 0 ? "s" + it.scene : "n" + it.name; const g = m.get(k); if (g) { g.n++; g.last = it; if (it.thumb) g.thumb = it.thumb; } else m.set(k, { first: it, last: it, n: 1, thumb: it.thumb }); });
     return [...m.values()];
   }
+  // 棚の見本(動作確認用・保存しない): SR・R・Nを2つずつ。写真は今の玉を撮ったものを使い回す
+  let shelfDemo = null;
+  function demoGroups() {
+    const th = snapThumb(), pick = t => RARITY.map((x, i) => x === t ? i : -1).filter(i => i >= 0).slice(0, 2), out = [];
+    for (const i of [...pick("SR"), ...pick("R"), ...pick("N")]) { const S = SCENES[i], it = { scene: i, name: S.name, place: S.place, fact: S.fact, hits: 0, dist: 0, work: 0 }; out.push({ first: it, last: it, n: 1, thumb: th }); }
+    return out;
+  }
+  let shTab = "SR"; const tierSize = t => RARITY.filter(x => x === t).length;
+  for (const b of $("stabs").children) b.onclick = () => { shTab = b.dataset.t; shPage = 0; renderShelf(); };
   function renderShelf() {
-    const g = $("sgrid"), list = shelfGroups(), slots = Math.max(list.length, SCENES.length), pages = Math.max(1, Math.ceil(slots / PER));
+    const g = $("sgrid"), all = shelfDemo || shelfGroups(), list = all.filter(gr => (RARITY[gr.last.scene] || "N") === shTab), slots = Math.max(list.length, tierSize(shTab)), pages = Math.max(1, Math.ceil(slots / PER));
+    g.className = "sgrid box-" + shTab;
     shPage = Math.min(Math.max(0, shPage), pages - 1); g.textContent = "";
     list.slice(shPage * PER, shPage * PER + PER).forEach(gr => {
       const it = gr.last, b = document.createElement("button"); b.type = "button"; b.className = "sitem";
@@ -953,7 +1001,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     for (let n = 0; n < PER - shown; n++) { const e = document.createElement("div"); e.className = "sslot" + (n >= left ? " none" : ""); g.appendChild(e); }
     $("spager").hidden = pages < 2; $("spNum").textContent = (shPage + 1) + " / " + pages;
     $("spPrev").disabled = shPage === 0; $("spNext").disabled = shPage >= pages - 1;
-    $("shCount").textContent = list.length + " / " + SCENES.length;
+    if (shTab === "SR") for (const c of ["tl", "tr", "bl", "br"]) { const gm = document.createElement("i"); gm.className = "gem " + c; g.appendChild(gm); }
+    { // 集まり具合: 全体と、各箱が何種類そろったか(タブに表示)
+      const own = new Set(all.map(gr => gr.last.scene)); $("shCount").textContent = own.size + " / " + SCENES.length;
+      for (const b of $("stabs").children) { const t = b.dataset.t; b.textContent = t + " " + [...own].filter(i => (RARITY[i] || "N") === t).length + "/" + tierSize(t); b.setAttribute("aria-pressed", t === shTab); } }
     fitShelf();
   }
   $("spPrev").onclick = () => { shPage--; renderShelf(); };
@@ -963,16 +1014,43 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   $("sgrid").addEventListener("pointerdown", e => { swX = e.clientX; swiped = false; });
   $("sgrid").addEventListener("pointerup", e => {
     if (swX === null) return; const dx = e.clientX - swX; swX = null;
-    const pages = Math.max(1, Math.ceil(Math.max(shelfGroups().length, SCENES.length) / PER));
+    const pages = Math.max(1, Math.ceil(Math.max((shelfDemo || shelfGroups()).filter(gr => (RARITY[gr.last.scene] || "N") === shTab).length, tierSize(shTab)) / PER));
     if (Math.abs(dx) > 50) { swiped = true; setTimeout(() => swiped = false, 0); if (dx < 0 && shPage < pages - 1) { shPage++; renderShelf(); } else if (dx > 0 && shPage > 0) { shPage--; renderShelf(); } }
   });
   addEventListener("resize", () => { if (!$("shelf").hidden) fitShelf(); });
   // 抽選: 毎回ランダムで同じ景色も出るが、もう持っている景色は出にくくする(重み1/3)
-  function pickScene() {
-    const own = new Set(shelf.map(x => x.scene)), w = SCENES.map((_, i) => own.has(i) ? 1 / 3 : 1);
-    let r = Math.random() * w.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) return i; }
-    return w.length - 1;
+  /* レアリティ: 「めったに見られない景色」ほど高い。SR 星空など / R 夜景・雪氷・特別な夕景 / N その他 */
+  const RARE_IDS = {
+    SR: ["moonless_golf", "rogland_clear_night", "satara_night", "dikhololo_night", "the_sky_is_on_fire", "mirrored_hall"],
+    R: ["shanghai_bund", "dresden_station_night", "st_peters_square_night", "cobblestone_street_night", "hansaplatz", "vignaioli_night", "snow_field", "frozen_lake", "lago_disola", "bergen", "venice_sunset", "belfast_sunset", "dry_cracked_lake", "valley_of_desolation", "sundowner_overlook"]
+  };
+  const TIER_P = { SR: 0.05, R: 0.20, N: 0.75 };
+  const sceneKey = S => S.file.replace(/^env\//, "").replace(/_[12]k\.png$/, "");
+  const RARITY = SCENES.map(S => { const k = sceneKey(S); return RARE_IDS.SR.includes(k) ? "SR" : RARE_IDS.R.includes(k) ? "R" : "N"; });
+  let gold = null, revealWait = false; // 叩く前の確定演出が出ている玉なら "SR" か "R"
+  function pickScene(forceTier) {
+    // まずレアリティを確率で決め、その中から選ぶ(持っている景色は1/3の出やすさ)
+    let tier = forceTier;
+    if (!tier) { let r = Math.random(); tier = "N"; for (const t of ["SR", "R", "N"]) { r -= TIER_P[t]; if (r < 0) { tier = t; break; } } }
+    const own = new Set(shelf.map(x => x.scene)), w = SCENES.map((_, i) => RARITY[i] !== tier ? 0 : own.has(i) ? 1 / 3 : 1);
+    let sum = w.reduce((a, b) => a + b, 0), i = SCENES.length - 1;
+    if (sum > 0) { let r = Math.random() * sum; for (let j = 0; j < w.length; j++) { r -= w[j]; if (r < 0) { i = j; break; } } }
+    // 確定演出: SRは2回に1回、Rは5回に1回
+    gold = forceTier ? tier : (tier === "SR" && Math.random() < 0.5) || (tier === "R" && Math.random() < 0.2) ? tier : null;
+    revealWait = !!gold; // 景色の読み込みが終わって、新しい玉が映ってから演出する
+    return i;
+  }
+  setInterval(() => { if (gold !== "SR" || stage !== 0 || document.hidden || performance.now() - lastInput > 40000) return;
+    const Rt = meanR(), a = Math.random() * TAU, r = Math.sqrt(Math.random()) * Rt * 0.8, [x, y] = toScr(Math.cos(a) * r, Math.sin(a) * r);
+    hits.push({ star: true, fixed: true, x, y, t: performance.now(), sz: 0.6 + Math.random() * 0.4, a: Math.random(), dir: 0, far: 0 }); invalidate(false, true); }, 1500);
+  // 確定演出: 新しい塊が置かれた直後、全体を光の帯が撫で、周りに星が散る(玉の色は変えない。SRは叩く間ときどき表面で星が瞬く)
+  function revealGold() {
+    if (!gold) return; const ssr = gold === "SR", now = performance.now(); glint.t0 = now; glint.big = ssr; glint.thin = !ssr; glint.noStar = false;
+    const Rt = meanR(), wave = (n, t0, rr, far, sz) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random() * 0.5, [x, y] = toScr(Math.cos(a) * Rt * rr, Math.sin(a) * Rt * rr);
+      hits.push({ star: true, x, y, t: t0 + i * 45, sz: sz + Math.random() * 0.5, a: Math.random(), dir: a, far: far + Math.random() * 0.6 }); } };
+    if (ssr) { wave(12, now, 0.9, 0.9, 0.9); wave(10, now + 650, 0.6, 1.4, 0.7); }
+    else wave(3, now, 0.85, 0.4, 0.5); // Rは控えめに
+    invalidate(true, true);
   }
 
   // 背景: 玉の向こう側に広がる景色を、ピントの外れた写真のようにぼかして敷く
@@ -1249,14 +1327,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
       ctx.save(); ctx.beginPath();
       for (let i = 0; i <= N; i += 4) { const a = i * DT, rr = R[i % N]; const [px, py] = toScr(rr * Math.cos(a), rr * Math.sin(a)); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
       ctx.clip(); ctx.globalCompositeOperation = "lighter";
-      const sweep = Math.min(1, gt / 0.6), bx = cx + (sweep * 2.6 - 1.3) * rm, bw = rm * 0.35;
+      const sweep = Math.min(1, gt / 0.6), bx = cx + (sweep * 2.6 - 1.3) * rm, bw = rm * (glint.thin ? 0.06 : 0.35); // SRの確定演出は細い帯
       const lg = ctx.createLinearGradient(bx - bw, cy - bw * 0.6, bx + bw, cy + bw * 0.6);
       const ga = (1 - Math.max(0, gt - 0.6) / 0.4) * (glint.big ? 0.75 : 0.55);
       lg.addColorStop(0, "rgba(255,255,255,0)"); lg.addColorStop(0.5, "rgba(255,255,255," + ga + ")"); lg.addColorStop(1, "rgba(255,255,255,0)");
       ctx.fillStyle = lg; ctx.fillRect(cx - rm * 1.3, cy - rm * 1.3, rm * 2.6, rm * 2.6); ctx.restore();
       // 星
       const st = clamp((gt - 0.25) / 0.75, 0, 1), sa = Math.sin(st * Math.PI), sx = cx - rm * 0.42, sy = cy - rm * 0.5, sl = (glint.big ? 0.75 : 0.5) * rm * sa;
-      if (sa > 0) {
+      if (sa > 0 && !glint.noStar) { // Nの完成時は帯だけ(星なし)
         ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.translate(sx, sy); ctx.rotate(st * 0.6);
         const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, sl * 0.35); sg.addColorStop(0, "rgba(255,255,255," + sa + ")"); sg.addColorStop(1, "rgba(255,255,255,0)");
         ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, sl * 0.35, 0, TAU); ctx.fill();
@@ -1373,7 +1451,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     const u = new Uint16Array(b8.buffer); if (u.length !== G16.length * GG) return false; G16.forEach((k, j) => { const g = GRIDS[k]; for (let q = 0; q < GG; q++) g[q] = u[j * GG + q] / 65535; }); return true; }
   let savedAt = 0, dirtySince = 0;
   function snapshot() { const r = (a, n) => Array.from(a, v => +v.toFixed(n));
-    return { v: 2, t: savedAt, R: r(R, 4), D0: r(D0, 4), RH: r(RH, 3), g: packGrids(), pending, stage, scene: sceneIdx,
+    return { v: 2, t: savedAt, R: r(R, 4), D0: r(D0, 4), RH: r(RH, 3), g: packGrids(), pending, stage, scene: sceneIdx, gold, rv: 1,
       cnt: { hits: cnt.hits, dist: cnt.dist, work: cnt.work, done: !!cnt.done, shelved: !!cnt.shelved } }; }
   function applySnap(d) {
     if (!d || !d.R || d.R.length !== N) return false;
@@ -1381,7 +1459,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     else { if (!d.SHg || d.SHg.length !== GG) return false; SHg.set(d.SHg); CRg.set(d.CRg); PGg.set(d.PGg); S0g.set(d.S0g); HMg.set(d.HMg); if (d.C0g) C0g.set(d.C0g); }
     R.set(d.R); D0.set(d.D0); RH.set(d.RH); pending = !!d.pending;
     stage = clamp(d.stage | 0, 0, STAGES.length); opt.grit = clamp(stage - 1, 0, GRITS.length - 1);
-    savedScene = d.scene != null ? d.scene : -1; savedAt = d.t || 0;
+    savedScene = d.scene != null ? d.scene : -1; savedAt = d.t || 0; gold = d.rv ? d.gold || null : d.gold === "SSR" ? "SR" : d.gold === "SR" ? "R" : null; // rv: レアリティ3段階になってからの保存
     cnt = Object.assign({ hits: 0, adds: 0, dist: 0, work: 0, last: 0 }, d.cnt); return true;
   }
   let importing = false;
@@ -1557,8 +1635,16 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     });
   }
   const GLINT_MS = 900;
+  // 完成時のレアリティ別の演出: N 光の帯だけ / R 星が少し / SR 星がたくさん舞う
+  function rareFx(rt) {
+    const now = performance.now(), Rt = meanR(), wave = (n, t0, rr, far, sz) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random() * 0.5, [x, y] = toScr(Math.cos(a) * Rt * rr, Math.sin(a) * Rt * rr);
+      hits.push({ star: true, x, y, t: t0 + i * 40, sz: sz + Math.random() * 0.5, a: Math.random(), dir: a, far: far + Math.random() * 0.6 }); } };
+    if (rt === "R") wave(6, now + 150, 0.9, 0.7, 0.6);
+    if (rt === "SR") { wave(14, now + 100, 0.9, 1.0, 0.9); wave(12, now + 600, 0.55, 1.6, 0.7); wave(10, now + 1100, 1.0, 1.2, 0.6); }
+    invalidate(false, true);
+  }
   function celebrate(big) {
-    glint.t0 = performance.now(); glint.big = big; chime(big);
+    glint.t0 = performance.now(); glint.big = big; glint.thin = false; glint.noStar = big && (RARITY[sceneIdx] || "N") === "N"; chime(big); if (big) rareFx(RARITY[sceneIdx] || "N");
     try { if (navigator.vibrate) navigator.vibrate(big ? [40, 60, 40, 60, 90] : [35, 45, 50]); } catch (e) {} // 対応端末だけ短く震える
     invalidate(false, false);
   }
@@ -1702,7 +1788,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   $("sndVol").oninput = e => { opt.vol = +e.target.value / 100; if (master) master.gain.setTargetAtTime(0.9 * opt.vol, AC.currentTime, 0.03); saveSettings(); };
   const SVG_GRID = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></g></svg>', SVG_BACK = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   $("bShelf").onclick = () => {
-    const open = $("shelf").hidden; $("shelf").hidden = !open; $("bShelf").innerHTML = open ? SVG_BACK : SVG_GRID; $("bShelf").setAttribute("aria-label", open ? "作業に戻る" : "完成棚");
+    const open = $("shelf").hidden; if (!open && shelfDemo) shelfDemo = null; /* 見本は棚を閉じたら消える */ $("shelf").hidden = !open; $("bShelf").innerHTML = open ? SVG_BACK : SVG_GRID; $("bShelf").setAttribute("aria-label", open ? "作業に戻る" : "完成棚");
     // 棚を開くときは完成カードをしまい、戻ったら仕上げた直後のカードだけ出し直す
     if (open) { parked = !$("card").hidden && cardMode === "new" ? parkedIt : null; $("card").hidden = true; }
     else { $("card").hidden = true; if (parked) { openCard(parked, "new"); parked = null; } }
@@ -1710,6 +1796,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     if (open) { shPage = 0; renderShelf(); }
   };
   $("sdNext").onclick = () => { $("sdone").hidden = true; lift.to = 0; pending = false; startStage(stage + 1); setStageUI(); toast(STAGES[stage] + " 開始"); invalidate(true, true); };
+  const tryGold = t => { $("settings").hidden = true; lift.to = 0; $("sdone").hidden = true; newBall(); lastTier = ""; setStageUI(); loadScene(pickScene(t)); invalidate(true, true); };
+  // 完成演出の確認用: 今の玉はそのままで、演出を見せ、そのレアリティの景色をランダムに1つ棚へ入れてカードを出す(写真は今の玉)
+  const tryFin = t => { $("settings").hidden = true; const ids = RARITY.map((x, j) => x === t ? j : -1).filter(j => j >= 0), i = ids[(Math.random() * ids.length) | 0], S = SCENES[i];
+    { const d = new Date(), it = { scene: i, name: S.name, place: S.place, fact: S.fact, hits: 0, dist: 0, work: 0, date: d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate(), thumb: snapThumb() }; shelf.push(it); slimShelf(); saveShelf(); } glint.t0 = performance.now(); glint.big = true; glint.thin = false; glint.noStar = t === "N"; chime(true); rareFx(t);
+    setTimeout(() => openCard({ scene: i, name: S.name, place: S.place, fact: S.fact, hits: 0, dist: 0, work: 0 }, "view"), GLINT_MS + 250); };
+  $("bDemo").onclick = () => { $("settings").hidden = true; setTimeout(() => { let step = "準備"; try { const d = new Date(), ds = d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate(); step = "写真"; const gs = demoGroups(); step = "追加"; for (const gr of gs) { const it = Object.assign({}, gr.last, { thumb: gr.thumb, date: ds }); shelf.push(it); } step = "保存"; slimShelf(); saveShelf(); step = "表示"; shPage = 0; if ($("shelf").hidden) $("bShelf").onclick(); else renderShelf(); toast("棚に見本を追加した(棚の数 " + shelf.length + ")"); } catch (e) { toast("見本の追加に失敗(" + step + "): " + (e && e.message || e)); } }, 50); };
+  $("bFinN").onclick = () => tryFin("N"); $("bFinR").onclick = () => tryFin("R"); $("bFinSR").onclick = () => tryFin("SR");
+  $("bGoldS").onclick = () => tryGold("SR"); $("bGoldR").onclick = () => tryGold("R");
   $("bFast").onclick = () => { $("settings").hidden = true; if (stage >= STAGES.length || pending) return; finishStage(); invalidate(true, true); };
   window.addEventListener("resize", resize);
   new ResizeObserver(resize).observe($("stage"));
