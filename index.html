@@ -1858,8 +1858,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     for (const [i, u] of urls) { try { if (!(await c.match(u))) { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) throw 0; await c.put(u, r); } if (i >= 0) cachedSet.add(i); } catch (e) { fail++; }
       done++; bar.style.width = (done / urls.length * 100) + "%"; lab.textContent = done + " / " + urls.length; dlStatus(); }
     dlBusy = false; pr.hidden = true;
-    if (fail) { $("dlTitle").textContent = "保存できなかった景色がある"; $("dlMsg").textContent = fail + " 個を保存できなかった。通信できる場所で、設定の『残りの景色をすべて追加』からやり直せる。"; $("dlBtns").innerHTML = ""; addBtn("閉じる", () => $("dlDlg").hidden = true, true); $("dlDlg").hidden = false; }
-    else { $("dlDlg").hidden = true; toast("景色を保存した(" + cachedSet.size + " / " + SCENES.length + ")"); }
+    if (fail) { $("dlTitle").textContent = "保存できなかった景色があります"; $("dlMsg").textContent = fail + " 個を保存できませんでした。通信できる場所で、設定の『残りの景色をすべて追加』からやり直せます。"; $("dlBtns").innerHTML = ""; addBtn("閉じる", () => $("dlDlg").hidden = true, true); $("dlDlg").hidden = false; }
+    else { $("dlDlg").hidden = true; toast("景色を保存しました(" + cachedSet.size + " / " + SCENES.length + ")"); }
     if (stage === 0 && !cnt.hits && !pending) loadScene(pickScene()); // まだ叩いていない玉なら、保存した景色から選び直す
   }
   function addBtn(label, fn, main) { const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (main) b.className = "main"; b.onclick = fn; $("dlBtns").appendChild(b); }
@@ -1870,18 +1870,18 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     if (!IS_PWA || !cachedSet || !cachedSet.size || dlBusy) return; const un = uncached(); if (!un.length) return;
     const own = new Set(shelf.map(x => x.scene)); if (![...cachedSet].every(i => own.has(i))) return;
     const n = Math.min(10, un.length);
-    dlDialog("保存済みの景色はすべて完成", "端末に保存した景色は、すべて棚に飾った。景色を追加すると、まだ見ていない景色が出るようになる（残り " + un.length + " 枚）。",
+    dlDialog("保存済みの景色はすべて完成", "端末に保存した景色は、すべて棚に飾られました。景色を追加すると、まだ見ていない景色が出るようになります（残り " + un.length + " 枚）。",
       [[n + "枚追加（約" + Math.round(n * MB1) + "MB）", () => dlScenes(pickMin(n)), true], ["残りすべて追加（約" + Math.round(un.length * MB1) + "MB）", () => dlScenes(un, true)]]);
   }
   if (IS_PWA && "caches" in window) {
     $("dlSec").hidden = false; $("dlSec").style.display = "contents";
-    $("bDlAll").onclick = () => { if (!cachedSet) return; $("settings").hidden = true; const un = uncached(); if (un.length) { dlDialog("残りの景色を追加", "Wi-Fi のある場所での追加がおすすめ。", []); dlScenes(un, true); } };
+    $("bDlAll").onclick = () => { if (!cachedSet) return; $("settings").hidden = true; const un = uncached(); if (un.length) { dlDialog("残りの景色を追加", "Wi-Fi のある場所での追加がおすすめです。", []); dlScenes(un, true); } };
     scanCache().then(() => {
       let asked = false; try { asked = localStorage.getItem("alumi-dl-asked") === "1"; } catch (e) {}
       if (cachedSet && !asked) {
         const mark = () => { try { localStorage.setItem("alumi-dl-asked", "1"); } catch (e) {} };
         const un = uncached();
-        if (un.length) dlDialog("景色の保存", "電波のない場所でも遊べるよう、景色を端末に保存する。Wi-Fi のある場所なら『まとめて保存』がおすすめ。あとから設定でも保存できる。",
+        if (un.length) dlDialog("景色の保存", "電波のない場所でも遊べるよう、景色を端末に保存します。Wi-Fi のある場所では『まとめて保存』がおすすめです。あとから設定でも保存できます。",
           [["まとめて保存（約" + Math.round(un.length * MB1 + 5) + "MB）", () => { mark(); dlScenes(un, true); }, true], ["最小限だけ保存（10枚・約" + Math.round(10 * MB1) + "MB）", () => { mark(); dlScenes(pickMin(10)); }]]);
         else mark();
       }

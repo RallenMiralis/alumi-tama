@@ -1,7 +1,7 @@
 /* アルミ玉工房 オフライン用の仕組み
    - 本体(画面・アイコン)は版ごとに丸ごと保存し、新しい版は「更新」を押したときに切り替える
    - 景色と音は、初めて使ったときに保存して、次からは端末から読む */
-const VERSION = "20261210-220851";
+const VERSION = "20261210-221242";
 const SHELL = "alumi-shell-" + VERSION, ASSETS = "alumi-assets-1";
 const SHELL_FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES))); });
