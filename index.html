@@ -1675,12 +1675,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     invalidate(false, false);
   }
   let scrubT = 0;
-  function scrub(v, sh = 0.5) {
+  function scrub(v, sh = 0.5, pg = 0) {
     if (!AC || !pg) return;
     const t = AC.currentTime, on = opt.sound ? 1 : 0, r = clamp((1 - sh) / 0.65, 0, 1); // r: ざらつき(1=梨地, 0=鏡面)
     // 音テストのEと同じ: 粗い面ほど擦れる音は大きい。艶が上がるほど静かになり、最後は布で拭くような「スー」だけが薄く残る
     const sh2 = 0.35 + (Math.max(sh, 0.35) - 0.35) * (0.5 / 0.65), r2 = clamp((1 - sh2) / 0.65, 0, 1), m = 1 - r2;
-    const vv = on * clamp(v, 0, 0.05) * (1 - 1.1 * m * m), c = clamp((m - 0.45) / 0.55, 0, 1), cs = c * c * (3 - 2 * c);
+    const pq = clamp((pg - 0.88) / 0.12, 0, 1), fin = 1 - 0.95 * pq * pq * (3 - 2 * pq); // 仕上がり間近から静かになり、100%ではほぼ無音(擦っても意味がないと分かる)
+    const vv = on * clamp(v, 0, 0.05) * (1 - 1.1 * m * m) * fin, c = clamp((m - 0.45) / 0.55, 0, 1), cs = c * c * (3 - 2 * c);
     pg.gain.setTargetAtTime(vv * (0.25 + 0.75 * r2) * (1 - cs), t, 0.05);
     bp.frequency.setTargetAtTime(1700 + 1500 * m, t, 0.08); bp.Q.setTargetAtTime(0.7, t, 0.08);
     if (sm) { sm.gain.setTargetAtTime(vv * 0.45 * cs * (1 - 0.35 * cs), t, 0.09); smf.frequency.setTargetAtTime(5200 - 1700 * cs, t, 0.1); }
@@ -1725,7 +1726,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
       brushPt.fast = brushPt.fast * 0.7 + (dist > cap * 1.1 ? 0.3 : 0); // 速すぎ: 輪の色で知らせる(なめらかに切り替え)
       for (let i = 1; i <= steps; i++) { const t = i / steps, px = last[0] + (now[0] - last[0]) * t, py = last[1] + (now[1] - last[1]) * t; cnt.dist += polishAt(px, py, eff / steps); }
       if (newDone && !firstDone && stage === STAGES.length - 1) { firstDone = true; const [sx, sy] = toScr(...cellWorld(newDone - 1)); starAt(sx, sy, 0, true); } newDone = 0; // 最後の鏡面仕上げで、初めて磨き切った場所ができた時だけ星
-      last = now; touchWork(); scrub(dist * 0.012, shAt(now[0], now[1])); if (Math.random() < 0.5) hits.push({ x, y, t: performance.now(), dust: true, dx: (Math.random() - 0.5) * 30, dy: (Math.random() - 0.5) * 30 }); invalidate(false, true);
+      last = now; touchWork(); scrub(dist * 0.012, shAt(now[0], now[1]), pgAt(now[0], now[1])); if (Math.random() < 0.5) hits.push({ x, y, t: performance.now(), dust: true, dx: (Math.random() - 0.5) * 30, dy: (Math.random() - 0.5) * 30 }); invalidate(false, true);
     } else { brushPt.fast *= 0.7; invalidate(false, false); }
   });
   function endPtr(ev) {
