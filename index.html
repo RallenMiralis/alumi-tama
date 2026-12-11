@@ -839,7 +839,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
     { file: "env/ushaka_sea_world_aquarium_1k.png", name: "水族館のホール", place: "南アフリカ・ダーバン", fact: "大きな水槽の透明な壁は、ガラスではなく厚いアクリル板で作られることが多い。アクリルは割れにくく、何枚も貼り合わせて継ぎ目の見えない大きな窓にできる。", rot: 0.955 },
     { file: "env/valley_of_desolation_1k.png", name: "荒涼の谷", place: "南アフリカ・カムデブー国立公園", fact: "谷にそびえる岩の柱は、地下に入り込んだマグマがゆっくり冷えて縮み、縦に割れてできたもの。周りのやわらかい砂岩が削られて、柱だけが残った。", rot: 0.961 },
     { file: "env/xiequ_yuan_1k.png", name: "頤和園の諧趣園", place: "中国・北京", fact: "頤和園の中にある「園の中の園」。1751年に南方を旅した乾隆帝が、無錫の寄暢園を気に入り、それにならって造らせた。池を囲んで亭や回廊が並ぶ。", rot: 0.96 },
-    { file: "env/zhengyang_gate_1k.png", name: "前門（正陽門）", place: "中国・北京", fact: "正陽門は1419年、明の時代に建てられた北京の内城の南の正門で、ふだんは「前門」と呼ばれる。高さ42mで、北京の城壁の門の中でいちばん高い。", rot: 0.16 }
+    { file: "env/zhengyang_gate_1k.png", name: "前門（正陽門）", place: "中国・北京", fact: "正陽門は1419年、明の時代に建てられた北京の内城の南の正門で、ふだんは「前門」と呼ばれる。高さ42mで、北京の城壁の門の中でいちばん高い。", rot: 0.16 },
+    { file: "env/colosseum_1k.png", name: "コロッセオ", place: "イタリア・ローマ", fact: "コロッセオという名前は、すぐ近くに立っていた皇帝ネロの巨大な像「コロッスス」に由来するとされる。完成当時はただ「円形劇場」と呼ばれ、5万人ほどの観客が剣闘士の戦いを見物した。", rot: 0.425 },
+    { file: "env/castel_st_angelo_roof_1k.png", name: "サンタンジェロ城の屋上", place: "イタリア・ローマ", fact: "もとは2世紀にハドリアヌス帝が建てた自分の墓。590年、疫病の終わりを祈る教皇が城の上で大天使ミカエルが剣を鞘に収める姿を見たという伝説から「聖天使城」と呼ばれ、屋上にはその天使の像が立つ。", rot: 0.0 },
+    { file: "env/greenwich_park_1k.png", name: "グリニッジ公園の丘", place: "イギリス・ロンドン", fact: "丘の上の旧王立天文台を、経度0度の本初子午線が通っている。天文台の屋根の赤い玉「タイムボール」は1833年から毎日午後1時ちょうどに落とされ、テムズ川の船が時計を合わせる目印になった。", rot: 0.14 },
+    { file: "env/leadenhall_market_1k.png", name: "レドンホール・マーケット", place: "イギリス・ロンドン", fact: "映画『ハリー・ポッターと賢者の石』で、ダイアゴン横丁や「漏れ鍋」の入口の撮影に使われた。今の鉄とガラスの屋根は1881年の完成で、設計したのはタワーブリッジを手がけた建築家ホレス・ジョーンズ。", rot: 0.0 },
+    { file: "env/piazza_san_marco_1k.png", name: "サン・マルコ広場", place: "イタリア・ヴェネツィア", fact: "広場にそびえる高さ約99mの鐘楼は、1902年に突然崩れ落ちた。けが人はなく、犠牲は管理人の猫1匹だけだったという。街は「元の場所に、元の姿で」建て直すと決め、1912年に今の塔が完成した。", rot: 0.1 },
+    { file: "env/potsdamer_platz_1k.png", name: "ポツダム広場", place: "ドイツ・ベルリン", fact: "1920年代にはヨーロッパでも指折りの混雑ぶりだった広場。1924年、てっぺんに信号の付いた高さ約8mの塔が建てられ、中にいる警官が切り替えていた。ドイツで最も早い時期の信号機のひとつで、今もそのレプリカが立っている。", rot: 0.15 },
+    { file: "env/zhengyang_gate_1k.png", name: "正陽門（前門）", place: "中国・北京", fact: "天安門広場の南に立つ門で、北京では「前門」の名で親しまれている。楼閣の高さは約42mあり、かつて北京の街を囲んでいた城壁の門の中で、いちばん高い。", rot: 0.32 },
+    { file: "env/zwinger_night_1k.png", name: "夜のツヴィンガー宮殿", place: "ドイツ・ドレスデン", fact: "「ツヴィンガー」はもともと、城の外壁と内壁のあいだの空間を指す言葉。18世紀にザクセンのアウグスト強王が、その場所に祝祭のための華やかな宮殿を建てた。今は磁器のコレクションなどを収める美術館になっている。", rot: 0.305 }
   ];
   const EXP = new Float32Array(256); for (let e = 1; e < 256; e++) EXP[e] = Math.pow(2, e - 128) / 256;
   let sceneIdx = -1, sceneReq = 0;
@@ -1045,7 +1053,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--polish); ou
   /* レアリティ: 「めったに見られない景色」ほど高い。SR 星空など / R 夜景・雪氷・特別な夕景 / N その他 */
   const RARE_IDS = {
     SR: ["moonless_golf", "rogland_clear_night", "satara_night", "dikhololo_night", "the_sky_is_on_fire", "mirrored_hall"],
-    R: ["shanghai_bund", "dresden_station_night", "st_peters_square_night", "cobblestone_street_night", "hansaplatz", "vignaioli_night", "snow_field", "frozen_lake", "lago_disola", "bergen", "venice_sunset", "belfast_sunset", "dry_cracked_lake", "valley_of_desolation", "sundowner_overlook"]
+    R: ["shanghai_bund", "dresden_station_night", "st_peters_square_night", "cobblestone_street_night", "hansaplatz", "vignaioli_night", "snow_field", "frozen_lake", "lago_disola", "bergen", "venice_sunset", "belfast_sunset", "dry_cracked_lake", "valley_of_desolation", "sundowner_overlook", "zwinger_night"]
   };
   const TIER_P = { SR: 0.05, R: 0.20, N: 0.75 };
   const sceneKey = S => S.file.replace(/^env\//, "").replace(/_[12]k\.png$/, "");
